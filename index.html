@@ -6,6 +6,15 @@
     <title>Provision Team KPI &amp; QC Dashboard</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+    </style>
 </head>
 <body class="bg-slate-50 text-slate-900 min-h-screen">
     <header class="sticky top-0 z-40 bg-slate-900 text-white border-b border-slate-800 shadow-sm">
@@ -116,9 +125,15 @@
             <div class="sticky top-[58px] z-30 bg-slate-50/95 backdrop-blur-xs py-1">
                 <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex flex-wrap items-center justify-between gap-3">
                     <div class="flex flex-wrap items-center gap-2">
-                        <button onclick="switchRegionalTab('ENUO', this)" class="reg-tab-btn px-4 py-2 text-xs font-black rounded-xl bg-blue-600 text-white shadow transition">ENUO</button>
-                        <button onclick="switchRegionalTab('HGAO', this)" class="reg-tab-btn px-4 py-2 text-xs font-black rounded-xl bg-white text-slate-800 hover:bg-slate-100 border border-slate-300 transition">HGAO</button>
-                        <button onclick="switchRegionalTab('MYFO', this)" class="reg-tab-btn px-4 py-2 text-xs font-black rounded-xl bg-white text-slate-800 hover:bg-slate-100 border border-slate-300 transition">MYFO</button>
+                        <button type="button" onclick="switchRegionalTab('ENUO', this)" class="reg-tab-btn px-4 py-2 text-xs font-black rounded-xl bg-blue-600 text-white shadow transition">ENUO</button>
+                        <button type="button" onclick="switchRegionalTab('HGAO', this)" class="reg-tab-btn px-4 py-2 text-xs font-black rounded-xl bg-white text-slate-800 hover:bg-slate-100 border border-slate-300 transition">HGAO</button>
+                        <button type="button" onclick="switchRegionalTab('MYFO', this)" class="reg-tab-btn px-4 py-2 text-xs font-black rounded-xl bg-white text-slate-800 hover:bg-slate-100 border border-slate-300 transition">MYFO</button>
+                        <div class="h-5 w-px bg-slate-200 mx-1"></div>
+                        <button type="button" id="reg-mode-daily" onclick="switchRegionalMode('daily')" class="px-3 py-1.5 rounded-xl text-xs font-black transition bg-indigo-600 text-white shadow cursor-pointer">Daily</button>
+                        <button type="button" id="reg-mode-monthly" onclick="switchRegionalMode('monthly')" class="px-3 py-1.5 rounded-xl text-xs font-black transition bg-white text-slate-800 hover:bg-slate-100 border border-slate-300 cursor-pointer">Monthly</button>
+                        <select id="reg-month-select" onchange="switchRegionalMonth(this.value)" class="px-3 py-1.5 text-xs font-extrabold rounded-xl bg-slate-50 text-slate-900 border border-slate-300 cursor-pointer">
+                            <option value="ALL">All Months</option>
+                        </select>
                     </div>
                     <div class="relative flex items-center gap-1.5" id="regional-date-picker-wrapper">
                         <button type="button" onclick="toggleDateDropdown('regional-date-dropdown', event)" id="regional-date-btn" class="px-3 py-1.5 text-xs font-extrabold rounded-xl bg-slate-50 text-slate-900 border border-slate-300 hover:bg-slate-100 cursor-pointer flex items-center gap-1.5">
@@ -248,6 +263,13 @@
         <div id="section-qc-test" class="dashboard-section hidden space-y-6">
             <div class="sticky top-[58px] z-30 bg-slate-50/95 backdrop-blur-xs py-1 space-y-3">
                 <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex flex-wrap items-center justify-between gap-3">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button type="button" id="qc-mode-daily" onclick="switchQcTestMode('daily')" class="px-3 py-1.5 rounded-xl text-xs font-black transition bg-indigo-600 text-white shadow cursor-pointer">Daily</button>
+                        <button type="button" id="qc-mode-monthly" onclick="switchQcTestMode('monthly')" class="px-3 py-1.5 rounded-xl text-xs font-black transition bg-white text-slate-800 hover:bg-slate-100 border border-slate-300 cursor-pointer">Monthly</button>
+                        <select id="qc-month-select" onchange="switchQcTestMonth(this.value)" class="px-3 py-1.5 text-xs font-extrabold rounded-xl bg-slate-50 text-slate-900 border border-slate-300 cursor-pointer">
+                            <option value="ALL">All Months</option>
+                        </select>
+                    </div>
                     <div class="relative flex items-center gap-1.5" id="qc-date-picker-wrapper">
                         <button type="button" onclick="toggleDateDropdown('qc-date-dropdown', event)" id="qc-date-btn" class="px-3 py-1.5 text-xs font-extrabold rounded-xl bg-slate-50 text-slate-900 border border-slate-300 hover:bg-slate-100 cursor-pointer flex items-center gap-1.5">
                             <span id="qc-date-label">All Dates</span>
@@ -273,7 +295,6 @@
                     </div>
                 </div>
 
-                <!-- QC KPI Cards -->
                 <div class="grid grid-cols-2 sm:grid-cols-5 gap-4">
                     <div class="bg-white p-4 rounded-xl shadow-sm border-t-4 border-cyan-600">
                         <p class="text-xs font-bold text-slate-500 uppercase">QC INBOUND</p>
@@ -325,28 +346,40 @@
                             <thead>
                                 <tr class="uppercase font-black text-center text-white">
                                     <th rowspan="2" class="p-3 border border-slate-700 bg-slate-800 align-middle">DATE</th>
-                                    <th colspan="3" class="p-2 border border-blue-800 bg-blue-700">ENUO</th>
-                                    <th colspan="3" class="p-2 border border-amber-800 bg-amber-600">HGAO</th>
-                                    <th colspan="3" class="p-2 border border-emerald-800 bg-emerald-700">MDY</th>
+                                    <th colspan="6" class="p-2 border border-blue-800 bg-blue-700">ENUO</th>
+                                    <th colspan="6" class="p-2 border border-amber-800 bg-amber-600">HGAO</th>
+                                    <th colspan="6" class="p-2 border border-emerald-800 bg-emerald-700">MDY</th>
                                     <th colspan="3" class="p-2 border border-purple-800 bg-purple-800">TOTAL</th>
                                 </tr>
                                 <tr class="uppercase font-black text-center text-white text-[11px]">
+                                    <th class="p-2 border border-cyan-800 bg-cyan-700">QC INBOUND</th>
                                     <th class="p-2 border border-blue-800 bg-blue-600">TOTAL TEST</th>
-                                    <th class="p-2 border border-emerald-800 bg-emerald-600">PASS</th>
-                                    <th class="p-2 border border-rose-800 bg-rose-600">FAIL</th>
+                                    <th class="p-2 border border-emerald-800 bg-emerald-600">QC PASS</th>
+                                    <th class="p-2 border border-rose-800 bg-rose-600">QC FAIL</th>
+                                    <th class="p-2 border border-amber-800 bg-amber-500">HC</th>
+                                    <th class="p-2 border border-purple-800 bg-purple-600">KPI (Total Test / HC)</th>
+
+                                    <th class="p-2 border border-cyan-800 bg-cyan-700">QC INBOUND</th>
                                     <th class="p-2 border border-blue-800 bg-blue-600">TOTAL TEST</th>
-                                    <th class="p-2 border border-emerald-800 bg-emerald-600">PASS</th>
-                                    <th class="p-2 border border-rose-800 bg-rose-600">FAIL</th>
+                                    <th class="p-2 border border-emerald-800 bg-emerald-600">QC PASS</th>
+                                    <th class="p-2 border border-rose-800 bg-rose-600">QC FAIL</th>
+                                    <th class="p-2 border border-amber-800 bg-amber-500">HC</th>
+                                    <th class="p-2 border border-purple-800 bg-purple-600">KPI (Total Test / HC)</th>
+
+                                    <th class="p-2 border border-cyan-800 bg-cyan-700">QC INBOUND</th>
                                     <th class="p-2 border border-blue-800 bg-blue-600">TOTAL TEST</th>
-                                    <th class="p-2 border border-emerald-800 bg-emerald-600">PASS</th>
-                                    <th class="p-2 border border-rose-800 bg-rose-600">FAIL</th>
+                                    <th class="p-2 border border-emerald-800 bg-emerald-600">QC PASS</th>
+                                    <th class="p-2 border border-rose-800 bg-rose-600">QC FAIL</th>
+                                    <th class="p-2 border border-amber-800 bg-amber-500">HC</th>
+                                    <th class="p-2 border border-purple-800 bg-purple-600">KPI (Total Test / HC)</th>
+
                                     <th class="p-2 border border-blue-800 bg-blue-700">TOTAL TEST</th>
                                     <th class="p-2 border border-emerald-800 bg-emerald-700">PASS</th>
                                     <th class="p-2 border border-rose-800 bg-rose-700">FAIL</th>
                                 </tr>
                             </thead>
                             <tbody id="qc-region-breakdown-tbody" class="font-bold text-slate-800 text-center">
-                                <tr><td colspan="13" class="p-6 text-center text-slate-400">Loading Region Breakdown...</td></tr>
+                                <tr><td colspan="22" class="p-6 text-center text-slate-400">Loading Region Breakdown...</td></tr>
                             </tbody>
                         </table>
                     </div>
@@ -462,6 +495,8 @@
         let availableInboundReportDates = [];
 
         let activeRegionalTab = 'ENUO';
+        let activeRegionalMode = 'daily';
+        let activeRegionalMonth = 'ALL';
         let selectedRegionalDates = [];
         let availableRegionalDates = [];
         let regionalRawRowsCache = { ENUO: null, HGAO: null, MYFO: null };
@@ -469,6 +504,8 @@
         let inboundDailyHcInputs = JSON.parse(localStorage.getItem('inboundDailyHcInputs') || '{}');
 
         let activeQcTestRegion = 'ALL';
+        let activeQcTestMode = 'daily';
+        let activeQcTestMonth = 'ALL';
         let selectedQcDates = [];
         let availableQcDates = [];
         let qcTestHcInputs = JSON.parse(localStorage.getItem('qcTestHcInputs') || '{}');
@@ -1311,9 +1348,12 @@
 
             cardsEl.innerHTML = empSummaryList.map(emp => {
                 let isSelected = emp.name === selectedJdKpiEmployee;
+                let cardBg = emp.isMeet
+                    ? 'bg-gradient-to-br from-emerald-50/95 via-teal-50/60 to-white border-emerald-300'
+                    : 'bg-gradient-to-br from-rose-50/95 via-amber-50/50 to-white border-rose-300';
                 let borderStyle = isSelected
-                    ? 'border-blue-600 ring-2 ring-blue-500/30 bg-blue-50/30'
-                    : (emp.isMeet ? 'border-emerald-200 hover:border-emerald-400' : 'border-rose-200 hover:border-rose-400');
+                    ? 'border-blue-600 ring-2 ring-blue-500/30'
+                    : (emp.isMeet ? 'hover:border-emerald-400' : 'hover:border-rose-400');
 
                 let statusBadge = emp.isMeet
                     ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-100 text-emerald-800">MEET</span>`
@@ -1330,7 +1370,7 @@
                 let safeEmp = escapeJsSingleQuote(emp.name);
 
                 return `
-                    <button type="button" onclick="selectJdKpiEmployeeCard('${safeEmp}')" class="text-left p-3 rounded-xl border ${borderStyle} bg-white shadow-2xs transition cursor-pointer space-y-1.5">
+                    <button type="button" onclick="selectJdKpiEmployeeCard('${safeEmp}')" class="text-left p-3 rounded-xl border ${borderStyle} ${cardBg} shadow-2xs transition cursor-pointer space-y-1.5">
                         <div class="flex items-start justify-between gap-1.5">
                             <p class="text-xs font-black text-slate-900 truncate">${emp.name}</p>
                             ${statusBadge}
@@ -1402,7 +1442,7 @@
                         </div>
                         <button type="button" onclick="clearDateFilter('jdkpi')" class="px-3 py-1 rounded-lg text-[11px] font-black bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 cursor-pointer">Show All Dates</button>
                     </div>
-                    <div class="max-h-[540px] overflow-x-auto overflow-y-auto rounded-xl border border-slate-300 shadow-sm">
+                    <div class="max-h-[540px] overflow-x-auto overflow-y-auto no-scrollbar rounded-xl border border-slate-300 shadow-sm">
                         <table class="w-full text-left border-collapse border border-slate-300 text-[11px]">
                             <thead class="bg-slate-800 text-white uppercase font-black sticky top-0 z-20">
                                 <tr>
@@ -1524,56 +1564,34 @@
         }
 
         function classifyAttendanceRecord(row) {
-            let after830Raw = String(getVal(row, ['After 8:30 AM', 'After 8:30 AM/Leave', 'Categories', 'Category'], 2) || '').trim();
-            let valLower = after830Raw.toLowerCase();
-            let displayCategory = after830Raw || 'After 8:30 AM';
+            let catRaw = String(getVal(row, ['Categories', 'Category', 'After 8:30 AM/Leave', 'After 8:30 AM'], 2) || '').trim();
+            let catLower = catRaw.toLowerCase();
+            let kpiValRaw = String(getVal(row, ['KPI', 'After 8:30'], 3) || '').trim();
 
-            if (valLower.includes('leave')) {
+            if (catLower.includes('leave') || kpiValRaw.toLowerCase() === 'leave') {
                 return {
                     status: 'Leave',
-                    code: '0',
-                    rawCategory: displayCategory,
+                    code: 'Leave',
+                    rawCategory: catRaw || 'Leave',
                     badgeClass: 'bg-amber-100 text-amber-800',
                     textClass: 'text-amber-700'
                 };
             }
 
-            let numVal = parseFloat(after830Raw);
-            if (!isNaN(numVal)) {
-                if (numVal === 1) {
-                    return {
-                        status: 'On Time',
-                        code: '1',
-                        rawCategory: displayCategory,
-                        badgeClass: 'bg-emerald-100 text-emerald-800',
-                        textClass: 'text-emerald-700'
-                    };
-                }
-                if (numVal === 0) {
-                    return {
-                        status: 'Late',
-                        code: '0',
-                        rawCategory: displayCategory,
-                        badgeClass: 'bg-rose-100 text-rose-800',
-                        textClass: 'text-rose-700'
-                    };
-                }
-            }
-
-            if (valLower.includes('on time') || valLower === 'true' || valLower === 'yes' || valLower === '1') {
+            if (kpiValRaw === '1' || Number(kpiValRaw) === 1) {
                 return {
-                    status: 'On Time',
+                    status: 'ON TIME',
                     code: '1',
-                    rawCategory: displayCategory,
+                    rawCategory: catRaw || 'After 8:30',
                     badgeClass: 'bg-emerald-100 text-emerald-800',
                     textClass: 'text-emerald-700'
                 };
             }
 
             return {
-                status: 'Late',
+                status: 'LATE',
                 code: '0',
-                rawCategory: displayCategory,
+                rawCategory: catRaw || 'After 8:30',
                 badgeClass: 'bg-rose-100 text-rose-800',
                 textClass: 'text-rose-700'
             };
@@ -1600,6 +1618,9 @@
 
             let baseRecords = [];
             (teamAttendanceRawRows || []).forEach(row => {
+                let rawCatCheck = String(getVal(row, ['Categories', 'Category', 'After 8:30 AM', 'After 8:30 AM/Leave'], 2) || '').trim();
+                if (rawCatCheck.toUpperCase() === 'KPI') return;
+
                 let dt = parseLocalDate(getVal(row, ['Date'], 0));
                 if (!dt || !/^\d{4}-\d{2}-\d{2}$/.test(dt)) return;
 
@@ -1647,8 +1668,8 @@
 
             records.sort((a, b) => a.date.localeCompare(b.date) || a.name.localeCompare(b.name));
 
-            let onTimeCount = records.filter(r => r.status === 'On Time').length;
-            let lateCount = records.filter(r => r.status === 'Late').length;
+            let onTimeCount = records.filter(r => r.status === 'ON TIME').length;
+            let lateCount = records.filter(r => r.status === 'LATE').length;
             let leaveCount = records.filter(r => r.status === 'Leave').length;
 
             let rowsHtml = "";
@@ -1656,11 +1677,11 @@
                 rowsHtml = `<tr><td colspan="5" class="p-6 text-center text-slate-400">No Attendance records found in Team KPI and Attendance for the selected filter.</td></tr>`;
             } else {
                 rowsHtml = records.map(rec => {
-                    let rowBg = rec.status === 'On Time'
-                        ? 'bg-emerald-50/45 hover:bg-emerald-100/50'
-                        : (rec.status === 'Late'
-                            ? 'bg-rose-50/55 hover:bg-rose-100/55'
-                            : 'bg-amber-50/55 hover:bg-amber-100/55');
+                    let rowBg = rec.status === 'Leave'
+                        ? 'bg-amber-50/55 hover:bg-amber-100/55'
+                        : (rec.status === 'ON TIME'
+                            ? 'bg-emerald-50/55 hover:bg-emerald-100/55'
+                            : 'bg-rose-50/55 hover:bg-rose-100/55');
 
                     let regionBadge = rec.region === 'ENUO'
                         ? 'bg-blue-100 text-blue-800 border border-blue-200'
@@ -1690,7 +1711,7 @@
                 <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center border-b border-slate-100 pb-3 gap-2">
                     <div>
                         <h3 class="text-sm font-black text-slate-900">Attendance Summary (Team KPI and Attendance)</h3>
-                        <p class="text-xs text-slate-500 font-bold">Total: ${records.length} • On Time (1): <span class="text-emerald-700">${onTimeCount}</span> • Late (0): <span class="text-rose-700">${lateCount}</span> • Leave: <span class="text-amber-700">${leaveCount}</span></p>
+                        <p class="text-xs text-slate-500 font-bold">Total: ${records.length} • ON TIME: <span class="text-emerald-700">${onTimeCount}</span> • LATE: <span class="text-rose-700">${lateCount}</span> • Leave: <span class="text-amber-700">${leaveCount}</span></p>
                     </div>
                     <div class="relative flex items-center gap-1.5" id="attendance-date-picker-wrapper">
                         <button type="button" onclick="toggleDateDropdown('attendance-date-dropdown', event)" id="attendance-date-btn" class="px-3 py-1.5 text-xs font-extrabold rounded-xl bg-slate-50 text-slate-900 border border-slate-300 hover:bg-slate-100 cursor-pointer flex items-center gap-1.5">
@@ -1854,6 +1875,32 @@
             }).join('');
         }
 
+        function updateQcTestModeButtonsUI() {
+            let dailyBtn = document.getElementById('qc-mode-daily');
+            let monthlyBtn = document.getElementById('qc-mode-monthly');
+            if (dailyBtn) {
+                dailyBtn.className = activeQcTestMode === 'daily'
+                    ? 'px-3 py-1.5 rounded-xl text-xs font-black transition bg-indigo-600 text-white shadow cursor-pointer'
+                    : 'px-3 py-1.5 rounded-xl text-xs font-black transition bg-white text-slate-800 hover:bg-slate-100 border border-slate-300 cursor-pointer';
+            }
+            if (monthlyBtn) {
+                monthlyBtn.className = activeQcTestMode === 'monthly'
+                    ? 'px-3 py-1.5 rounded-xl text-xs font-black transition bg-indigo-600 text-white shadow cursor-pointer'
+                    : 'px-3 py-1.5 rounded-xl text-xs font-black transition bg-white text-slate-800 hover:bg-slate-100 border border-slate-300 cursor-pointer';
+            }
+        }
+
+        function switchQcTestMode(modeVal) {
+            activeQcTestMode = modeVal;
+            updateQcTestModeButtonsUI();
+            renderQcTestView();
+        }
+
+        function switchQcTestMonth(monthVal) {
+            activeQcTestMonth = monthVal;
+            renderQcTestView();
+        }
+
         async function renderQcTestView() {
             let tbody = document.getElementById('qc-test-tbody');
             let regionTbody = document.getElementById('qc-region-breakdown-tbody');
@@ -1863,12 +1910,52 @@
             let mdyRows = await getRegionalSheetRows('MYFO');
             let allRows = [...(ygnRows || []), ...(mdyRows || [])];
 
+            let qcMonthSet = new Set();
+            allRows.forEach(row => {
+                let dt = parseLocalDate(getVal(row, ['Date'], 0));
+                if (!dt || !/^\d{4}-\d{2}-\d{2}$/.test(dt)) return;
+                let mKey = formatMonthKeyFromDate(dt);
+                if (mKey) qcMonthSet.add(mKey);
+            });
+
+            let sortedQcMonths = Array.from(qcMonthSet).sort((a, b) => {
+                let [mA, yA] = a.split("'");
+                let [mB, yB] = b.split("'");
+                let idxA = MONTH_SHORT_NAMES.indexOf(mA);
+                let idxB = MONTH_SHORT_NAMES.indexOf(mB);
+                return (`20${yA || '00'}-${String(idxA + 1).padStart(2, '0')}`).localeCompare(`20${yB || '00'}-${String(idxB + 1).padStart(2, '0')}`);
+            });
+
+            if (activeQcTestMonth !== 'ALL' && !sortedQcMonths.includes(activeQcTestMonth)) {
+                activeQcTestMonth = 'ALL';
+            }
+
+            let qcMonthSelectEl = document.getElementById('qc-month-select');
+            if (qcMonthSelectEl) {
+                let optsHtml = `<option value="ALL" ${activeQcTestMonth === 'ALL' ? 'selected' : ''}>All Months</option>`;
+                sortedQcMonths.forEach(mKey => {
+                    optsHtml += `<option value="${mKey}" ${activeQcTestMonth === mKey ? 'selected' : ''}>${mKey}</option>`;
+                });
+                qcMonthSelectEl.innerHTML = optsHtml;
+            }
+            updateQcTestModeButtonsUI();
+
+            let monthScopedRows = allRows.filter(row => {
+                let dt = parseLocalDate(getVal(row, ['Date'], 0));
+                if (!dt || !/^\d{4}-\d{2}-\d{2}$/.test(dt)) return false;
+                if (activeQcTestMode === 'monthly' && activeQcTestMonth !== 'ALL') {
+                    return formatMonthKeyFromDate(dt) === activeQcTestMonth;
+                }
+                return true;
+            });
+
             let inboundByDate = {};
             let testByDate = {};
+            let regionInboundByDate = {};
             let regionTestByDate = {};
             let testDatesSet = new Set();
 
-            allRows.forEach(row => {
+            monthScopedRows.forEach(row => {
                 let dt = parseLocalDate(getVal(row, ['Date'], 0));
                 if (!dt || !/^\d{4}-\d{2}-\d{2}$/.test(dt)) return;
 
@@ -1905,11 +1992,17 @@
                     }
                 }
 
-                if (isTestJd) {
-                    let rKey = rowMatchesQcRegion(row, 'ENUO') ? 'ENUO'
-                        : (rowMatchesQcRegion(row, 'HGAO') ? 'HGAO'
-                        : (rowMatchesQcRegion(row, 'MDY') ? 'MDY' : null));
-                    if (rKey) {
+                let rKey = rowMatchesQcRegion(row, 'ENUO') ? 'ENUO'
+                    : (rowMatchesQcRegion(row, 'HGAO') ? 'HGAO'
+                    : (rowMatchesQcRegion(row, 'MDY') ? 'MDY' : null));
+                if (rKey) {
+                    if (isFfoCleaningJd || isRunJd) {
+                        let inboundUnit = (!isNaN(qtyRaw) && qtyRaw > 0) ? qtyRaw : 1;
+                        if (!regionInboundByDate[dt]) regionInboundByDate[dt] = { ENUO: 0, HGAO: 0, MDY: 0 };
+                        regionInboundByDate[dt][rKey] += inboundUnit;
+                    }
+
+                    if (isTestJd) {
                         let testQty = (!isNaN(qtyRaw) && qtyRaw > 0) ? qtyRaw : 1;
                         let isFail = isQcColKRma(row);
                         if (!regionTestByDate[dt]) {
@@ -1937,7 +2030,7 @@
             if (displayDates.length === 0) {
                 tbody.innerHTML = `<tr><td colspan="7" class="p-8 text-center text-slate-400">No QC Test records found for ${activeQcTestRegion === 'ALL' ? 'All Region' : activeQcTestRegion}.</td></tr>`;
                 if (regionTbody) {
-                    regionTbody.innerHTML = `<tr><td colspan="13" class="p-6 text-center text-slate-400">No Region Breakdown records found.</td></tr>`;
+                    regionTbody.innerHTML = `<tr><td colspan="22" class="p-6 text-center text-slate-400">No Region Breakdown records found.</td></tr>`;
                 }
                 document.getElementById('qc-card-inbound').innerText = '0';
                 document.getElementById('qc-card-total-test').innerText = '0';
@@ -2011,49 +2104,90 @@
 
             if (regionTbody) {
                 let regTotals = {
-                    ENUO: { total: 0, pass: 0, fail: 0 },
-                    HGAO: { total: 0, pass: 0, fail: 0 },
-                    MDY:  { total: 0, pass: 0, fail: 0 }
+                    ENUO: { inbound: 0, total: 0, pass: 0, fail: 0, hc: 0 },
+                    HGAO: { inbound: 0, total: 0, pass: 0, fail: 0, hc: 0 },
+                    MDY:  { inbound: 0, total: 0, pass: 0, fail: 0, hc: 0 }
                 };
                 let regionRowsHtml = "";
 
                 displayDates.forEach(dt => {
+                    let prevDt = getPreviousIsoDate(dt);
+                    let prevRegInb = regionInboundByDate[prevDt] || { ENUO: 0, HGAO: 0, MDY: 0 };
                     let dayReg = regionTestByDate[dt] || {
                         ENUO: { total: 0, pass: 0, fail: 0 },
                         HGAO: { total: 0, pass: 0, fail: 0 },
                         MDY:  { total: 0, pass: 0, fail: 0 }
                     };
 
-                    let enuoT = dayReg.ENUO.total, enuoP = dayReg.ENUO.pass, enuoF = dayReg.ENUO.fail;
-                    let hgaoT = dayReg.HGAO.total, hgaoP = dayReg.HGAO.pass, hgaoF = dayReg.HGAO.fail;
-                    let mdyT  = dayReg.MDY.total,  mdyP  = dayReg.MDY.pass,  mdyF  = dayReg.MDY.fail;
+                    const getRegMetrics = (rKey) => {
+                        let inb = prevRegInb[rKey] || 0;
+                        if (inb === 0) inb = getInboundFallbackQtyForDate(prevDt, rKey);
+                        let t = dayReg[rKey].total || 0;
+                        let p = dayReg[rKey].pass || 0;
+                        let f = dayReg[rKey].fail || 0;
+                        let hc = qcTestHcInputs[`${rKey}_${dt}`] !== undefined ? qcTestHcInputs[`${rKey}_${dt}`] : 0;
+                        let kpi = hc > 0 ? Math.round(t / hc) : 0;
+                        return { inb, t, p, f, hc, kpi };
+                    };
 
-                    let rowTot = enuoT + hgaoT + mdyT;
-                    let rowPas = enuoP + hgaoP + mdyP;
-                    let rowFai = enuoF + hgaoF + mdyF;
+                    let e = getRegMetrics('ENUO');
+                    let h = getRegMetrics('HGAO');
+                    let m = getRegMetrics('MDY');
 
-                    regTotals.ENUO.total += enuoT; regTotals.ENUO.pass += enuoP; regTotals.ENUO.fail += enuoF;
-                    regTotals.HGAO.total += hgaoT; regTotals.HGAO.pass += hgaoP; regTotals.HGAO.fail += hgaoF;
-                    regTotals.MDY.total  += mdyT;  regTotals.MDY.pass  += mdyP;  regTotals.MDY.fail  += mdyF;
+                    let rowTot = e.t + h.t + m.t;
+                    let rowPas = e.p + h.p + m.p;
+                    let rowFai = e.f + h.f + m.f;
+
+                    regTotals.ENUO.inbound += e.inb; regTotals.ENUO.total += e.t; regTotals.ENUO.pass += e.p; regTotals.ENUO.fail += e.f; regTotals.ENUO.hc += e.hc;
+                    regTotals.HGAO.inbound += h.inb; regTotals.HGAO.total += h.t; regTotals.HGAO.pass += h.p; regTotals.HGAO.fail += h.f; regTotals.HGAO.hc += h.hc;
+                    regTotals.MDY.inbound  += m.inb; regTotals.MDY.total  += m.t; regTotals.MDY.pass  += m.p; regTotals.MDY.fail  += m.f; regTotals.MDY.hc  += m.hc;
 
                     regionRowsHtml += `
                         <tr class="hover:bg-slate-50 border-b border-slate-200 text-center text-xs font-bold text-slate-800">
                             <td class="p-3 border border-slate-200 font-black text-slate-900 bg-slate-50">${dt}</td>
-                            <td class="p-3 border border-slate-200 font-black text-blue-800 bg-blue-50/40">${enuoT.toLocaleString()}</td>
-                            <td class="p-3 border border-slate-200 font-black text-emerald-700 bg-emerald-50/40">${enuoP.toLocaleString()}</td>
-                            <td class="p-3 border border-slate-200 font-black text-rose-700 bg-rose-50/40">${enuoF.toLocaleString()}</td>
-                            <td class="p-3 border border-slate-200 font-black text-blue-800 bg-blue-50/40">${hgaoT.toLocaleString()}</td>
-                            <td class="p-3 border border-slate-200 font-black text-emerald-700 bg-emerald-50/40">${hgaoP.toLocaleString()}</td>
-                            <td class="p-3 border border-slate-200 font-black text-rose-700 bg-rose-50/40">${hgaoF.toLocaleString()}</td>
-                            <td class="p-3 border border-slate-200 font-black text-blue-800 bg-blue-50/40">${mdyT.toLocaleString()}</td>
-                            <td class="p-3 border border-slate-200 font-black text-emerald-700 bg-emerald-50/40">${mdyP.toLocaleString()}</td>
-                            <td class="p-3 border border-slate-200 font-black text-rose-700 bg-rose-50/40">${mdyF.toLocaleString()}</td>
+                            <td class="p-3 border border-slate-200 font-black text-cyan-800 bg-cyan-50/40">${e.inb.toLocaleString()}</td>
+                            <td class="p-3 border border-slate-200 font-black text-blue-800 bg-blue-50/40">${e.t.toLocaleString()}</td>
+                            <td class="p-3 border border-slate-200 font-black text-emerald-700 bg-emerald-50/40">${e.p.toLocaleString()}</td>
+                            <td class="p-3 border border-slate-200 font-black text-rose-700 bg-rose-50/40">${e.f.toLocaleString()}</td>
+                            <td class="p-2 border border-slate-200 bg-amber-50/30">
+                                <select onchange="handleQcTestHcChange('ENUO', '${dt}', this.value)" class="rma-hc-select w-[64px] h-7 px-1.5 text-center font-extrabold rounded-lg border border-amber-300 bg-white text-amber-950 shadow-2xs cursor-pointer text-xs">
+                                    ${buildQcHcOptionsHtml(e.hc)}
+                                </select>
+                            </td>
+                            <td class="p-3 border border-slate-200 font-black text-purple-800 bg-purple-50/40">${e.kpi.toLocaleString()}</td>
+
+                            <td class="p-3 border border-slate-200 font-black text-cyan-800 bg-cyan-50/40">${h.inb.toLocaleString()}</td>
+                            <td class="p-3 border border-slate-200 font-black text-blue-800 bg-blue-50/40">${h.t.toLocaleString()}</td>
+                            <td class="p-3 border border-slate-200 font-black text-emerald-700 bg-emerald-50/40">${h.p.toLocaleString()}</td>
+                            <td class="p-3 border border-slate-200 font-black text-rose-700 bg-rose-50/40">${h.f.toLocaleString()}</td>
+                            <td class="p-2 border border-slate-200 bg-amber-50/30">
+                                <select onchange="handleQcTestHcChange('HGAO', '${dt}', this.value)" class="rma-hc-select w-[64px] h-7 px-1.5 text-center font-extrabold rounded-lg border border-amber-300 bg-white text-amber-950 shadow-2xs cursor-pointer text-xs">
+                                    ${buildQcHcOptionsHtml(h.hc)}
+                                </select>
+                            </td>
+                            <td class="p-3 border border-slate-200 font-black text-purple-800 bg-purple-50/40">${h.kpi.toLocaleString()}</td>
+
+                            <td class="p-3 border border-slate-200 font-black text-cyan-800 bg-cyan-50/40">${m.inb.toLocaleString()}</td>
+                            <td class="p-3 border border-slate-200 font-black text-blue-800 bg-blue-50/40">${m.t.toLocaleString()}</td>
+                            <td class="p-3 border border-slate-200 font-black text-emerald-700 bg-emerald-50/40">${m.p.toLocaleString()}</td>
+                            <td class="p-3 border border-slate-200 font-black text-rose-700 bg-rose-50/40">${m.f.toLocaleString()}</td>
+                            <td class="p-2 border border-slate-200 bg-amber-50/30">
+                                <select onchange="handleQcTestHcChange('MDY', '${dt}', this.value)" class="rma-hc-select w-[64px] h-7 px-1.5 text-center font-extrabold rounded-lg border border-amber-300 bg-white text-amber-950 shadow-2xs cursor-pointer text-xs">
+                                    ${buildQcHcOptionsHtml(m.hc)}
+                                </select>
+                            </td>
+                            <td class="p-3 border border-slate-200 font-black text-purple-800 bg-purple-50/40">${m.kpi.toLocaleString()}</td>
+
                             <td class="p-3 border border-slate-200 font-black text-purple-900 bg-purple-50/50">${rowTot.toLocaleString()}</td>
                             <td class="p-3 border border-slate-200 font-black text-emerald-800 bg-emerald-50/50">${rowPas.toLocaleString()}</td>
                             <td class="p-3 border border-slate-200 font-black text-rose-800 bg-rose-50/50">${rowFai.toLocaleString()}</td>
                         </tr>
                     `;
                 });
+
+                let enuoTotKpi = regTotals.ENUO.hc > 0 ? Math.round(regTotals.ENUO.total / regTotals.ENUO.hc) : 0;
+                let hgaoTotKpi = regTotals.HGAO.hc > 0 ? Math.round(regTotals.HGAO.total / regTotals.HGAO.hc) : 0;
+                let mdyTotKpi  = regTotals.MDY.hc  > 0 ? Math.round(regTotals.MDY.total  / regTotals.MDY.hc)  : 0;
 
                 let grandRegTot = regTotals.ENUO.total + regTotals.HGAO.total + regTotals.MDY.total;
                 let grandRegPas = regTotals.ENUO.pass + regTotals.HGAO.pass + regTotals.MDY.pass;
@@ -2062,15 +2196,27 @@
                 regionRowsHtml += `
                     <tr class="bg-slate-100 font-black text-slate-900 text-center text-xs border-t-2 border-slate-300">
                         <td class="p-3 border border-slate-300 text-left uppercase tracking-wider bg-slate-200">TOTAL</td>
+                        <td class="p-3 border border-slate-300 text-cyan-900 bg-cyan-100/70">${regTotals.ENUO.inbound.toLocaleString()}</td>
                         <td class="p-3 border border-slate-300 text-blue-900 bg-blue-100/70">${regTotals.ENUO.total.toLocaleString()}</td>
                         <td class="p-3 border border-slate-300 text-emerald-800 bg-emerald-100/70">${regTotals.ENUO.pass.toLocaleString()}</td>
                         <td class="p-3 border border-slate-300 text-rose-800 bg-rose-100/70">${regTotals.ENUO.fail.toLocaleString()}</td>
+                        <td class="p-3 border border-slate-300 text-amber-900 bg-amber-100/70">${regTotals.ENUO.hc}</td>
+                        <td class="p-3 border border-slate-300 text-purple-900 bg-purple-100/70">${enuoTotKpi.toLocaleString()}</td>
+
+                        <td class="p-3 border border-slate-300 text-cyan-900 bg-cyan-100/70">${regTotals.HGAO.inbound.toLocaleString()}</td>
                         <td class="p-3 border border-slate-300 text-blue-900 bg-blue-100/70">${regTotals.HGAO.total.toLocaleString()}</td>
                         <td class="p-3 border border-slate-300 text-emerald-800 bg-emerald-100/70">${regTotals.HGAO.pass.toLocaleString()}</td>
                         <td class="p-3 border border-slate-300 text-rose-800 bg-rose-100/70">${regTotals.HGAO.fail.toLocaleString()}</td>
+                        <td class="p-3 border border-slate-300 text-amber-900 bg-amber-100/70">${regTotals.HGAO.hc}</td>
+                        <td class="p-3 border border-slate-300 text-purple-900 bg-purple-100/70">${hgaoTotKpi.toLocaleString()}</td>
+
+                        <td class="p-3 border border-slate-300 text-cyan-900 bg-cyan-100/70">${regTotals.MDY.inbound.toLocaleString()}</td>
                         <td class="p-3 border border-slate-300 text-blue-900 bg-blue-100/70">${regTotals.MDY.total.toLocaleString()}</td>
                         <td class="p-3 border border-slate-300 text-emerald-800 bg-emerald-100/70">${regTotals.MDY.pass.toLocaleString()}</td>
                         <td class="p-3 border border-slate-300 text-rose-800 bg-rose-100/70">${regTotals.MDY.fail.toLocaleString()}</td>
+                        <td class="p-3 border border-slate-300 text-amber-900 bg-amber-100/70">${regTotals.MDY.hc}</td>
+                        <td class="p-3 border border-slate-300 text-purple-900 bg-purple-100/70">${mdyTotKpi.toLocaleString()}</td>
+
                         <td class="p-3 border border-slate-300 text-purple-950 bg-purple-100/70">${grandRegTot.toLocaleString()}</td>
                         <td class="p-3 border border-slate-300 text-emerald-900 bg-emerald-100/70">${grandRegPas.toLocaleString()}</td>
                         <td class="p-3 border border-slate-300 text-rose-900 bg-rose-100/70">${grandRegFai.toLocaleString()}</td>
@@ -3138,13 +3284,72 @@
             return new RegExp(`\\b${regionName}\\b`).test(fullText) || fullText.includes(regionName);
         }
 
+        function updateRegionalModeButtonsUI() {
+            let dailyBtn = document.getElementById('reg-mode-daily');
+            let monthlyBtn = document.getElementById('reg-mode-monthly');
+            if (dailyBtn) {
+                dailyBtn.className = activeRegionalMode === 'daily'
+                    ? 'px-3 py-1.5 rounded-xl text-xs font-black transition bg-indigo-600 text-white shadow cursor-pointer'
+                    : 'px-3 py-1.5 rounded-xl text-xs font-black transition bg-white text-slate-800 hover:bg-slate-100 border border-slate-300 cursor-pointer';
+            }
+            if (monthlyBtn) {
+                monthlyBtn.className = activeRegionalMode === 'monthly'
+                    ? 'px-3 py-1.5 rounded-xl text-xs font-black transition bg-indigo-600 text-white shadow cursor-pointer'
+                    : 'px-3 py-1.5 rounded-xl text-xs font-black transition bg-white text-slate-800 hover:bg-slate-100 border border-slate-300 cursor-pointer';
+            }
+        }
+
+        function switchRegionalMode(modeVal) {
+            activeRegionalMode = modeVal;
+            updateRegionalModeButtonsUI();
+            renderRegionalKpiView();
+        }
+
+        function switchRegionalMonth(monthVal) {
+            activeRegionalMonth = monthVal;
+            renderRegionalKpiView();
+        }
+
         async function extractRegionalMetrics(regionName, targetDatesArr) {
             let dateMap = {};
             let rows = await getRegionalSheetRows(regionName);
+            let monthSet = new Set();
 
             rows.forEach(row => {
                 let dt = parseLocalDate(getVal(row, ['Date'], 0));
                 if (!dt) return;
+                let mKey = formatMonthKeyFromDate(dt);
+                if (mKey) monthSet.add(mKey);
+            });
+
+            let sortedMonths = Array.from(monthSet).sort((a, b) => {
+                let [mA, yA] = a.split("'");
+                let [mB, yB] = b.split("'");
+                let idxA = MONTH_SHORT_NAMES.indexOf(mA);
+                let idxB = MONTH_SHORT_NAMES.indexOf(mB);
+                return (`20${yA || '00'}-${String(idxA + 1).padStart(2, '0')}`).localeCompare(`20${yB || '00'}-${String(idxB + 1).padStart(2, '0')}`);
+            });
+
+            if (activeRegionalMonth !== 'ALL' && !sortedMonths.includes(activeRegionalMonth)) {
+                activeRegionalMonth = 'ALL';
+            }
+
+            let monthSelectEl = document.getElementById('reg-month-select');
+            if (monthSelectEl) {
+                let optsHtml = `<option value="ALL" ${activeRegionalMonth === 'ALL' ? 'selected' : ''}>All Months</option>`;
+                sortedMonths.forEach(mKey => {
+                    optsHtml += `<option value="${mKey}" ${activeRegionalMonth === mKey ? 'selected' : ''}>${mKey}</option>`;
+                });
+                monthSelectEl.innerHTML = optsHtml;
+            }
+            updateRegionalModeButtonsUI();
+
+            rows.forEach(row => {
+                let dt = parseLocalDate(getVal(row, ['Date'], 0));
+                if (!dt) return;
+                if (activeRegionalMode === 'monthly' && activeRegionalMonth !== 'ALL') {
+                    if (formatMonthKeyFromDate(dt) !== activeRegionalMonth) return;
+                }
                 if (Array.isArray(targetDatesArr) && targetDatesArr.length > 0 && !targetDatesArr.includes(dt)) return;
 
                 if (!rowMatchesRegionalTab(row, regionName)) return;
@@ -3645,20 +3850,20 @@
                                     <thead class="bg-slate-800 text-white uppercase text-xs font-black">
                                         <tr>
                                             <th class="p-3 text-center border border-slate-600">REGION</th>
-                                            <th class="p-3 text-center border border-slate-600">WEEK 1 (1 - 7)</th>
-                                            <th class="p-3 text-center border border-slate-600">WEEK 2 (8 - 14)</th>
-                                            <th class="p-3 text-center border border-slate-600">WEEK 3 (15 - 21)</th>
-                                            <th class="p-3 text-center border border-slate-600">WEEK 4 (22 - END)</th>
+                                            <th class="p-3 text-center border border-slate-600">WEEK 1 (1-7)</th>
+                                            <th class="p-3 text-center border border-slate-600">WEEK 2 (8-14)</th>
+                                            <th class="p-3 text-center border border-slate-600">WEEK 3 (15-21)</th>
+                                            <th class="p-3 text-center border border-slate-600">WEEK 4 (22-END)</th>
                                         </tr>
                                     </thead>
                                     <tbody>
                                         ${tableHtml}
                                         <tr class="bg-slate-900 text-white font-black text-sm">
-                                            <td class="p-3.5 text-right uppercase tracking-wider border border-slate-700">OVERALL TOTAL</td>
-                                            <td class="p-3.5 text-center text-emerald-400 border border-slate-700">${grandTotalsByWeek[0] ? grandTotalsByWeek[0].toLocaleString() : '-'}</td>
-                                            <td class="p-3.5 text-center text-emerald-400 border border-slate-700">${grandTotalsByWeek[1] ? grandTotalsByWeek[1].toLocaleString() : '-'}</td>
-                                            <td class="p-3.5 text-center text-emerald-400 border border-slate-700">${grandTotalsByWeek[2] ? grandTotalsByWeek[2].toLocaleString() : '-'}</td>
-                                            <td class="p-3.5 text-center text-emerald-400 border border-slate-700">${grandTotalsByWeek[3] ? grandTotalsByWeek[3].toLocaleString() : '-'}</td>
+                                            <td class="p-3.5 text-right uppercase tracking-wider border border-slate-700">GRAND TOTAL</td>
+                                            <td class="p-3.5 text-center text-emerald-400 border border-slate-700">${grandTotalsByWeek[0].toLocaleString()}</td>
+                                            <td class="p-3.5 text-center text-emerald-400 border border-slate-700">${grandTotalsByWeek[1].toLocaleString()}</td>
+                                            <td class="p-3.5 text-center text-emerald-400 border border-slate-700">${grandTotalsByWeek[2].toLocaleString()}</td>
+                                            <td class="p-3.5 text-center text-emerald-400 border border-slate-700">${grandTotalsByWeek[3].toLocaleString()}</td>
                                         </tr>
                                     </tbody>
                                 </table>
@@ -3666,356 +3871,244 @@
                         </div>
                     </div>
                 `;
-
-                setTimeout(() => {
-                    let ctxBar = document.getElementById('regionalMultiBarChart');
-                    if (ctxBar) {
-                        if (multiBarChartInstance) multiBarChartInstance.destroy();
-                        multiBarChartInstance = new Chart(ctxBar, {
-                            type: 'bar',
-                            data: {
-                                labels: ['Week 1', 'Week 2', 'Week 3', 'Week 4'],
-                                datasets: [
-                                    { label: 'ENUO', data: regWeeksData["ENUO"], backgroundColor: '#2563eb', borderRadius: 4 },
-                                    { label: 'HGAO', data: regWeeksData["HGAO"], backgroundColor: '#f59e0b', borderRadius: 4 },
-                                    { label: 'MYFO', data: regWeeksData["MYFO"], backgroundColor: '#10b981', borderRadius: 4 }
-                                ]
-                            },
-                            options: { 
-                                responsive: true, 
-                                maintainAspectRatio: false, 
-                                plugins: { legend: { position: 'bottom', labels: { font: { weight: 'bold', size: 11 }, color: '#0f172a' } } },
-                                scales: {
-                                    x: { ticks: { font: { weight: 'bold' }, color: '#0f172a' } },
-                                    y: { ticks: { font: { weight: 'bold' }, color: '#0f172a' } }
-                                }
-                            }
-                        });
-                    }
-                }, 100);
+                renderRegionalCharts(allRegionalTotals, regWeeksData);
                 return;
             }
 
-            let wData = inboundLiveData[weekKey];
-            if (!wData || wData.rawRows.length === 0) {
-                if (stickyKpiContainer) {
-                    stickyKpiContainer.innerHTML = `
-                        <div class="grid grid-cols-1 md:grid-cols-3 gap-3 font-bold">
-                            <div class="bg-white p-4 rounded-xl border-t-4 border-blue-600 shadow-sm">
-                                <p class="text-xs uppercase text-slate-500 font-bold">Total Inbound Quantity (${activeInboundMonth})</p>
-                                <h3 class="text-2xl font-black text-blue-900 mt-1">0</h3>
-                            </div>
-                            <div class="bg-white p-4 rounded-xl border-t-4 border-emerald-500 shadow-sm">
-                                <p class="text-xs uppercase text-slate-500 font-bold">Active Regions</p>
-                                <h3 class="text-2xl font-black text-emerald-700 mt-1">0</h3>
-                            </div>
-                            <div class="bg-white p-4 rounded-xl border-t-4 border-purple-600 shadow-sm">
-                                <p class="text-xs uppercase text-slate-500 font-bold">Device Categories</p>
-                                <h3 class="text-2xl font-black text-purple-900 mt-1">0</h3>
-                            </div>
-                        </div>
-                    `;
-                }
+            let wkObj = inboundLiveData[weekKey];
+            let weekAllRows = (wkObj && Array.isArray(wkObj.rawRows)) ? wkObj.rawRows : [];
+
+            availableInboundReportDates = Array.from(new Set(weekAllRows.map(r => r.date))).sort();
+            selectedInboundReportDates = selectedInboundReportDates.filter(d => availableInboundReportDates.includes(d));
+            if (pendingDateSelections.inbound === null) {
+                renderDateCheckboxList('inbound', availableInboundReportDates, selectedInboundReportDates, 'All Dates');
+            }
+
+            let reportRows = weekAllRows.filter(r => {
+                if (activeInboundReportRegion !== 'All Region' && r.region !== activeInboundReportRegion) return false;
+                if (selectedInboundReportDates.length > 0 && !selectedInboundReportDates.includes(r.date)) return false;
+                return true;
+            });
+
+            if (weekAllRows.length === 0) {
+                if (stickyKpiContainer) stickyKpiContainer.innerHTML = '';
                 container.innerHTML = `
                     <div class='bg-white p-12 rounded-2xl text-center border border-slate-200 shadow-sm space-y-3'>
-                        <h3 class='text-lg font-black text-slate-800'>No Inbound Data for ${activeInboundMonth} - ${weekKey}</h3>
+                        <h3 class='text-lg font-black text-slate-800'>No Daily Inbound Data for ${weekKey} (${activeInboundMonth})</h3>
+                        <p class='text-sm text-slate-500 font-bold'>Please check the Inbound KPI Google Sheet for records in ${weekKey}.</p>
                     </div>
                 `;
                 return;
             }
 
-            availableInboundReportDates = Array.from(new Set(wData.rawRows.map(r => r.date))).sort();
-            selectedInboundReportDates = selectedInboundReportDates.filter(d => availableInboundReportDates.includes(d));
+            let regTotalsMap = {};
+            let cpeTotalsMap = {};
+            let activeRegSet = new Set();
+            let activeCpeSet = new Set();
+            let totalQty = 0;
+            let dayRegDeviceMap = {};
+            let allDatesSet = new Set();
+            let allDevsSet = new Set();
 
-            let filteredRows = wData.rawRows;
-            if (activeInboundReportRegion !== 'All Region') {
-                filteredRows = filteredRows.filter(r => r.region === activeInboundReportRegion);
-            }
-            if (selectedInboundReportDates.length > 0) {
-                filteredRows = filteredRows.filter(r => selectedInboundReportDates.includes(r.date));
-            }
+            reportRows.forEach(r => {
+                let reg = r.region || 'HGAO';
+                let dt = r.date;
+                let dev = r.device || 'FFO';
+                let q = r.qty || 1;
 
-            let filteredTotalQty = 0;
-            let filteredRegions = new Set();
-            let filteredCpes = new Set();
-            let filteredCpeTotals = {};
-            let filteredRegionalTotals = {};
+                totalQty += q;
+                activeRegSet.add(reg);
+                activeCpeSet.add(dev);
+                regTotalsMap[reg] = (regTotalsMap[reg] || 0) + q;
+                cpeTotalsMap[dev] = (cpeTotalsMap[dev] || 0) + q;
 
-            filteredRows.forEach(r => {
-                filteredTotalQty += r.qty;
-                filteredRegions.add(r.region);
-                filteredCpes.add(r.device);
-                filteredCpeTotals[r.device] = (filteredCpeTotals[r.device] || 0) + r.qty;
-                filteredRegionalTotals[r.region] = (filteredRegionalTotals[r.region] || 0) + r.qty;
+                allDatesSet.add(dt);
+                allDevsSet.add(dev);
+
+                if (!dayRegDeviceMap[dt]) dayRegDeviceMap[dt] = {};
+                if (!dayRegDeviceMap[dt][reg]) dayRegDeviceMap[dt][reg] = {};
+                dayRegDeviceMap[dt][reg][dev] = (dayRegDeviceMap[dt][reg][dev] || 0) + q;
             });
+
+            let reportRegions = activeInboundReportRegion === 'All Region'
+                ? VALID_REGIONS
+                : [activeInboundReportRegion];
 
             if (stickyKpiContainer) {
                 stickyKpiContainer.innerHTML = `
                     <div class="grid grid-cols-1 md:grid-cols-3 gap-3 font-bold">
                         <div class="bg-white p-4 rounded-xl border-t-4 border-blue-600 shadow-sm">
-                            <p class="text-xs uppercase text-slate-500 font-bold">Total Inbound Quantity (${activeInboundMonth})</p>
-                            <h3 class="text-2xl font-black text-blue-900 mt-1">${filteredTotalQty.toLocaleString()}</h3>
+                            <p class="text-xs uppercase text-slate-500 font-bold">Total Inbound (${weekKey})</p>
+                            <h3 class="text-2xl font-black text-blue-900 mt-1">${totalQty.toLocaleString()}</h3>
                         </div>
                         <div class="bg-white p-4 rounded-xl border-t-4 border-emerald-500 shadow-sm">
                             <p class="text-xs uppercase text-slate-500 font-bold">Active Regions</p>
-                            <h3 class="text-2xl font-black text-emerald-700 mt-1">${filteredRegions.size}</h3>
+                            <h3 class="text-2xl font-black text-emerald-700 mt-1">${activeRegSet.size}</h3>
                         </div>
                         <div class="bg-white p-4 rounded-xl border-t-4 border-purple-600 shadow-sm">
-                            <p class="text-xs uppercase text-slate-500 font-bold">Device Categories</p>
-                            <h3 class="text-2xl font-black text-purple-900 mt-1">${filteredCpes.size}</h3>
+                            <p class="text-xs uppercase text-slate-500 font-bold">CPE Categories</p>
+                            <h3 class="text-2xl font-black text-purple-900 mt-1">${activeCpeSet.size}</h3>
                         </div>
                     </div>
                 `;
             }
 
-            let cpeTypesArr = Array.from(filteredCpes).sort();
-            if (cpeTypesArr.length === 0) cpeTypesArr = Array.from(wData.cpeTypes).sort();
-            let regionsArr = Array.from(filteredRegions).filter(r => VALID_REGIONS.includes(r)).sort();
-            if (regionsArr.length === 0) regionsArr = Array.from(wData.activeRegions).filter(r => VALID_REGIONS.includes(r)).sort();
+            let sortedDates = Array.from(allDatesSet).sort();
+            let sortedDevs = Array.from(allDevsSet).sort();
 
-            let cpeBarsHtml = "";
-            let maxCpe = Math.max(...Object.values(filteredCpeTotals), 100);
-            Object.keys(filteredCpeTotals).sort().forEach(cpe => {
-                let qty = filteredCpeTotals[cpe] || 0;
-                let pct = Math.min(100, Math.round((qty / maxCpe) * 100));
-                cpeBarsHtml += `
-                    <div class="mb-3">
-                        <div class="flex justify-between text-xs font-black text-slate-900 mb-1">
-                            <span>${cpe}</span><span>${qty} units</span>
-                        </div>
-                        <div class="w-full bg-slate-100 rounded-full h-2.5 overflow-hidden border border-slate-200">
-                            <div class="bg-blue-600 h-2.5 rounded-full" style="width: ${pct}%;"></div>
-                        </div>
-                    </div>
-                `;
+            let headerRow1 = `<tr><th rowspan="2" class="p-3 border border-slate-600 bg-slate-800 text-center align-middle">Date</th>`;
+            reportRegions.forEach(reg => {
+                let colSpan = sortedDevs.length + 3;
+                let hColor = reg === 'ENUO' ? 'bg-blue-700' : (reg === 'HGAO' ? 'bg-amber-600' : 'bg-emerald-700');
+                headerRow1 += `<th colspan="${colSpan}" class="p-2 border border-slate-600 ${hColor} text-center">${reg}</th>`;
             });
+            headerRow1 += `<th rowspan="2" class="p-3 border border-slate-600 bg-slate-900 text-center align-middle">Total Inbound</th></tr>`;
 
-            let regBarsHtml = "";
-            let regColors = { "ENUO": "#2563eb", "HGAO": "#f59e0b", "MYFO": "#10b981" };
-            Object.keys(filteredRegionalTotals).sort().forEach(reg => {
-                let qty = filteredRegionalTotals[reg] || 0;
-                let pct = filteredTotalQty > 0 ? Math.round((qty / filteredTotalQty) * 100) : 0;
-                let hex = regColors[reg] || "#64748b";
-                regBarsHtml += `
-                    <div class="mb-2">
-                        <div class="flex justify-between text-xs font-black text-slate-900 mb-1">
-                            <span class="flex items-center gap-1.5">
-                                <span class="w-2.5 h-2.5 rounded-full inline-block" style="background-color: ${hex}"></span>${reg} Total
-                            </span>
-                            <span>${qty.toLocaleString()} (${pct}%)</span>
-                        </div>
-                        <div class="w-full bg-slate-100 rounded-full h-2 overflow-hidden">
-                            <div class="h-2 rounded-full" style="width: ${pct}%; background-color: ${hex}"></div>
-                        </div>
-                    </div>
-                `;
-            });
-
-            let tableRowsHtml = "";
-            let activeTableRegions = activeInboundReportRegion === 'All Region' ? regionsArr : [activeInboundReportRegion];
-
-            let dailyHcOptionsHtml = (currentVal) => {
-                let opts = `<option value="0" ${0 === currentVal ? 'selected' : ''}>0</option>`;
-                for (let i = 1; i <= 20; i++) {
-                    let val = i * 0.5;
-                    opts += `<option value="${val}" ${val === currentVal ? 'selected' : ''}>${val}</option>`;
-                }
-                return opts;
-            };
-
-            activeTableRegions.forEach(regName => {
-                let regRows = filteredRows.filter(r => r.region === regName);
-                if (regRows.length === 0) return;
-
-                let dateMap = {};
-                regRows.forEach(r => {
-                    if (!dateMap[r.date]) dateMap[r.date] = {};
-                    dateMap[r.date][r.device] = (dateMap[r.date][r.device] || 0) + r.qty;
+            let headerRow2 = `<tr>`;
+            reportRegions.forEach(reg => {
+                sortedDevs.forEach(dev => {
+                    headerRow2 += `<th class="p-2 border border-slate-600 bg-slate-700 text-center text-[11px]">${dev}</th>`;
                 });
+                headerRow2 += `<th class="p-2 border border-slate-600 bg-slate-700 text-center text-[11px]">HC</th>`;
+                headerRow2 += `<th class="p-2 border border-slate-600 bg-slate-700 text-center text-[11px]">KPI</th>`;
+                headerRow2 += `<th class="p-2 border border-slate-600 bg-slate-800 text-center text-[11px]">Total</th>`;
+            });
+            headerRow2 += `</tr>`;
 
-                let sortedDates = Object.keys(dateMap).sort();
-                let badgeColor = regName === "ENUO" ? "bg-blue-600" : (regName === "HGAO" ? "bg-amber-500" : "bg-emerald-600");
-                let regSubtotal = {};
-                let regTotalHc = 0;
-                let regTotalQty = 0;
+            let regDevColTotals = {};
+            let regHcTotals = {};
+            let regInboundTotals = {};
+            let grandInboundSum = 0;
 
-                sortedDates.forEach((dt, idx) => {
-                    let dayCpes = dateMap[dt];
-                    let dayTotal = 0;
-                    Object.values(dayCpes).forEach(v => dayTotal += v);
+            reportRegions.forEach(reg => {
+                regDevColTotals[reg] = {};
+                sortedDevs.forEach(dev => regDevColTotals[reg][dev] = 0);
+                regHcTotals[reg] = 0;
+                regInboundTotals[reg] = 0;
+            });
 
-                    let inboundHcKey = `inbound_${regName}_${dt}`;
-                    let dailyHcVal = inboundDailyHcInputs[inboundHcKey] !== undefined ? inboundDailyHcInputs[inboundHcKey] : 0;
-                    
-                    regTotalQty += dayTotal;
-                    regTotalHc += dailyHcVal;
+            let matrixRowsHtml = "";
+            if (sortedDates.length === 0) {
+                let totalCols = 1 + reportRegions.length * (sortedDevs.length + 3) + 1;
+                matrixRowsHtml = `<tr><td colspan="${totalCols}" class="p-8 text-center text-slate-400">No inbound records found for ${activeInboundReportRegion} in ${weekKey}.</td></tr>`;
+            } else {
+                sortedDates.forEach(dt => {
+                    let rowHtml = `<tr class="hover:bg-slate-50 border-b border-slate-200 text-xs font-bold text-slate-800">`;
+                    rowHtml += `<td class="p-2.5 border border-slate-200 text-center font-black text-slate-900 bg-slate-50/60">${dt}</td>`;
 
-                    let oneHcKpiVal = dailyHcVal > 0 ? (dayTotal / dailyHcVal) : 0;
-                    let oneHcKpiStr = dailyHcVal > 0 ? Math.round(oneHcKpiVal) : 0;
+                    let dayGrandTotal = 0;
 
-                    let meetKpiBadge = "-";
-                    if (dailyHcVal > 0) {
-                        if (oneHcKpiVal >= 50) {
-                            meetKpiBadge = `<span class="px-2 py-0.5 bg-emerald-100 text-emerald-800 font-black rounded text-xs">YES</span>`;
-                        } else {
-                            meetKpiBadge = `<span class="px-2 py-0.5 bg-rose-100 text-rose-700 font-black rounded text-xs">NO</span>`;
+                    reportRegions.forEach(reg => {
+                        let regDayTotal = 0;
+                        sortedDevs.forEach(dev => {
+                            let val = (dayRegDeviceMap[dt] && dayRegDeviceMap[dt][reg] && dayRegDeviceMap[dt][reg][dev]) ? dayRegDeviceMap[dt][reg][dev] : 0;
+                            regDayTotal += val;
+                            regDevColTotals[reg][dev] += val;
+                            rowHtml += `<td class="p-2.5 border border-slate-200 text-center ${val > 0 ? 'font-black text-slate-900' : 'text-slate-400'}">${val > 0 ? val : '-'}</td>`;
+                        });
+
+                        let hcKey = `inbound_${reg}_${dt}`;
+                        let hcVal = inboundDailyHcInputs[hcKey] !== undefined ? inboundDailyHcInputs[hcKey] : 0;
+                        regHcTotals[reg] += hcVal;
+                        regInboundTotals[reg] += regDayTotal;
+                        dayGrandTotal += regDayTotal;
+
+                        let kpiVal = hcVal > 0 ? Math.round(regDayTotal / hcVal) : 0;
+
+                        let hcOptsHtml = "";
+                        for (let i = 0; i <= 5; i += 0.5) {
+                            hcOptsHtml += `<option value="${i}" ${Math.abs(i - hcVal) < 0.001 ? 'selected' : ''}>${i}</option>`;
                         }
-                    }
 
-                    tableRowsHtml += `<tr class="hover:bg-slate-50 border-b border-slate-200">`;
-                    if (idx === 0) {
-                        tableRowsHtml += `<td rowspan="${sortedDates.length}" class="p-3 text-center align-middle bg-slate-50/50 border border-slate-200"><span class="px-3 py-1.5 rounded-lg text-xs font-black text-white ${badgeColor}">${regName}</span></td>`;
-                    }
-                    tableRowsHtml += `<td class="p-3 text-center text-slate-800 font-black border border-slate-200">${dt}</td>`;
-
-                    cpeTypesArr.forEach(cpe => {
-                        let val = dayCpes[cpe];
-                        if (val) regSubtotal[cpe] = (regSubtotal[cpe] || 0) + val;
-                        tableRowsHtml += `<td class="p-3 text-center font-black border border-slate-200 ${val ? 'text-slate-900' : 'text-slate-400'}">${val ? val : '-'}</td>`;
+                        rowHtml += `
+                            <td class="p-1.5 border border-slate-200 text-center bg-amber-50/30">
+                                <select onchange="handleInboundDailyHcChange('${reg}', '${dt}', this.value)" class="w-16 p-1 text-center font-extrabold rounded border border-slate-300 bg-white text-slate-900 cursor-pointer focus:ring-2 focus:ring-blue-500 text-xs">
+                                    ${hcOptsHtml}
+                                </select>
+                            </td>
+                            <td class="p-2.5 border border-slate-200 text-center font-black text-blue-700 bg-blue-50/30">${kpiVal}</td>
+                            <td class="p-2.5 border border-slate-200 text-center font-black text-slate-950 bg-slate-100/70">${regDayTotal}</td>
+                        `;
                     });
-                    
-                    tableRowsHtml += `
-                        <td class="p-3 text-center font-black text-slate-900 bg-slate-50/50 border border-slate-200">${dayTotal}</td>
-                        <td class="p-2 text-center border border-slate-200 bg-amber-50/30">
-                            <select onchange="handleInboundDailyHcChange('${regName}', '${dt}', this.value)" class="w-20 p-1 text-center font-black text-amber-900 rounded border border-amber-300 bg-white cursor-pointer focus:ring-2 focus:ring-amber-500 text-xs">
-                                ${dailyHcOptionsHtml(dailyHcVal)}
-                            </select>
-                        </td>
-                        <td class="p-3 text-center font-black text-blue-800 bg-blue-50/30 border border-slate-200">${oneHcKpiStr}</td>
-                        <td class="p-3 text-center font-black bg-slate-50 border border-slate-200">${meetKpiBadge}</td>
-                    </tr>`;
+
+                    grandInboundSum += dayGrandTotal;
+                    rowHtml += `<td class="p-2.5 border border-slate-200 text-center font-black text-emerald-700 bg-emerald-50/40">${dayGrandTotal}</td>`;
+                    rowHtml += `</tr>`;
+                    matrixRowsHtml += rowHtml;
                 });
+            }
 
-                let regAvg1HcVal = regTotalHc > 0 ? (regTotalQty / regTotalHc) : 0;
-                let regAvg1HcStr = regTotalHc > 0 ? Math.round(regAvg1HcVal) : 0;
-                let regTotalMeetBadge = "-";
-                if (regTotalHc > 0) {
-                    if (regAvg1HcVal >= 50) {
-                        regTotalMeetBadge = `<span class="px-2 py-0.5 bg-emerald-100 text-emerald-800 font-black rounded text-xs">YES</span>`;
-                    } else {
-                        regTotalMeetBadge = `<span class="px-2 py-0.5 bg-rose-100 text-rose-700 font-black rounded text-xs">NO</span>`;
-                    }
-                }
-
-                tableRowsHtml += `
-                    <tr class="bg-slate-200/80 font-black text-slate-900 border-b-2 border-slate-300">
-                        <td colspan="2" class="p-2.5 text-right uppercase text-xs tracking-wider border border-slate-300">${regName} TOTAL</td>
-                        ${cpeTypesArr.map(c => `<td class="p-2.5 text-center border border-slate-300">${regSubtotal[c] || '-'}</td>`).join('')}
-                        <td class="p-2.5 text-center text-blue-900 border border-slate-300">${regTotalQty}</td>
-                        <td class="p-2.5 text-center text-amber-900 bg-amber-100/70 border border-slate-300">${regTotalHc}</td>
-                        <td class="p-2.5 text-center text-blue-900 bg-blue-100/70 border border-slate-300">${regAvg1HcStr}</td>
-                        <td class="p-2.5 text-center bg-slate-200 border border-slate-300">${regTotalMeetBadge}</td>
-                    </tr>
+            let footerRowHtml = `<tr class="bg-slate-200 font-black text-slate-900 text-xs border-t-2 border-slate-400">`;
+            footerRowHtml += `<td class="p-3 border border-slate-300 text-right uppercase">TOTAL</td>`;
+            reportRegions.forEach(reg => {
+                sortedDevs.forEach(dev => {
+                    footerRowHtml += `<td class="p-3 border border-slate-300 text-center text-slate-900">${regDevColTotals[reg][dev]}</td>`;
+                });
+                let totHc = regHcTotals[reg];
+                let totInb = regInboundTotals[reg];
+                let totKpi = totHc > 0 ? Math.round(totInb / totHc) : 0;
+                footerRowHtml += `
+                    <td class="p-3 border border-slate-300 text-center text-amber-950 bg-amber-100/70">${totHc}</td>
+                    <td class="p-3 border border-slate-300 text-center text-blue-800 bg-blue-100/70">${totKpi}</td>
+                    <td class="p-3 border border-slate-300 text-center text-slate-950 bg-slate-300/70">${totInb}</td>
                 `;
             });
+            footerRowHtml += `<td class="p-3 border border-slate-300 text-center text-emerald-800 bg-emerald-100">${grandInboundSum}</td>`;
+            footerRowHtml += `</tr>`;
 
-            if (tableRowsHtml === "") {
-                tableRowsHtml = `<tr><td colspan="${cpeTypesArr.length + 6}" class="p-8 text-center text-slate-400">No inbound records matching selected region and date filters.</td></tr>`;
-            }
-
-            let grandTotalHcAllRegions = 0;
-            filteredRows.forEach(r => {
-                let k = `inbound_${r.region}_${r.date}`;
-                if (inboundDailyHcInputs[k]) {
-                    grandTotalHcAllRegions += inboundDailyHcInputs[k];
-                }
-            });
-
-            let uniqueRegionDates = new Set(filteredRows.map(r => `${r.region}_${r.date}`));
-            grandTotalHcAllRegions = 0;
-            uniqueRegionDates.forEach(rdKey => {
-                let fullKey = `inbound_${rdKey}`;
-                if (inboundDailyHcInputs[fullKey]) {
-                    grandTotalHcAllRegions += inboundDailyHcInputs[fullKey];
-                }
-            });
-
-            let overall1HcVal = grandTotalHcAllRegions > 0 ? (filteredTotalQty / grandTotalHcAllRegions) : 0;
-            let overall1HcStr = grandTotalHcAllRegions > 0 ? Math.round(overall1HcVal) : 0;
-            let overallMeetBadge = "-";
-            if (grandTotalHcAllRegions > 0) {
-                overallMeetBadge = overall1HcVal >= 50
-                    ? `<span class="px-2 py-0.5 bg-emerald-500 text-white font-black rounded text-xs">YES</span>`
-                    : `<span class="px-2 py-0.5 bg-rose-500 text-white font-black rounded text-xs">NO</span>`;
-            }
-
-            let regionFilterButtonsHtml = ['All Region', ...VALID_REGIONS].map(reg => {
-                let isSelected = activeInboundReportRegion === reg;
-                let btnStyle = isSelected 
-                    ? 'bg-blue-600 text-white shadow' 
-                    : 'bg-slate-100 text-slate-800 hover:bg-slate-200 border border-slate-300';
-                return `<button type="button" onclick="activeInboundReportRegion='${reg}'; renderInboundWeek('${weekKey}')" class="px-3 py-1.5 text-xs font-black rounded-lg transition cursor-pointer ${btnStyle}">${reg}</button>`;
-            }).join('');
-
-            container.innerHTML = `
-                <div class='bg-white p-6 rounded-2xl border border-slate-200 shadow-sm font-bold space-y-6'>
-                    <div>
-                        <h3 class='text-lg font-black text-slate-950'>Inbound Quantity Breakdown by Device &amp; Region (${activeInboundMonth} - ${weekKey})</h3>
-                        <p class='text-xs text-slate-500 font-bold'>Dynamic summary derived directly from Live Google Sheet columns.</p>
+            let regionFilterBarHtml = `
+                <div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <span class="text-xs font-black uppercase text-slate-500">Region Filter:</span>
+                        ${['All Region', ...VALID_REGIONS].map(rName => {
+                            let isAct = activeInboundReportRegion === rName;
+                            let cls = isAct
+                                ? 'px-3 py-1.5 text-xs font-black rounded-xl bg-blue-600 text-white shadow cursor-pointer'
+                                : 'px-3 py-1.5 text-xs font-bold rounded-xl bg-white text-slate-800 hover:bg-slate-100 border border-slate-300 cursor-pointer';
+                            return `<button type="button" onclick="switchInboundReportRegion('${rName}')" class="${cls}">${rName}</button>`;
+                        }).join('')}
                     </div>
-                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
-                        <div class="p-5 rounded-xl border border-slate-200 bg-slate-50/50 space-y-4">
-                            <h4 class="text-xs font-black uppercase text-slate-900 tracking-wider">REGIONAL DISTRIBUTION (${activeInboundMonth})</h4>
-                            <div class="relative h-52"><canvas id="regionalPieChart"></canvas></div>
-                            <div class="pt-2 border-t border-slate-200">${regBarsHtml}</div>
-                        </div>
-                        <div class="p-5 rounded-xl border border-slate-200 bg-slate-50/50 space-y-4">
-                            <h4 class="text-xs font-black uppercase text-slate-900 tracking-wider">CPE-TYPE VOLUME BREAKDOWN</h4>
-                            <div>${cpeBarsHtml}</div>
-                        </div>
-                    </div>
-                    <div class="space-y-3 pt-4">
-                        <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-50 p-3 rounded-xl border border-slate-200">
-                            <h3 class="text-sm font-black uppercase text-slate-900">DAILY INBOUND REPORT (${activeInboundMonth})</h3>
-                            <div class="flex flex-wrap items-center gap-2">
-                                <div class="flex flex-wrap items-center gap-1.5">
-                                    ${regionFilterButtonsHtml}
-                                </div>
-                                <div class="relative flex items-center gap-1.5" id="inbound-date-picker-wrapper">
-                                    <button type="button" onclick="toggleDateDropdown('inbound-date-dropdown', event)" id="inbound-date-btn" class="px-3 py-1.5 text-xs font-extrabold rounded-lg bg-white text-slate-900 border border-slate-300 hover:bg-slate-100 cursor-pointer flex items-center gap-1.5">
-                                        <span id="inbound-date-label">All Dates</span>
-                                        <span class="text-[10px]">▼</span>
-                                    </button>
-                                    <button type="button" onclick="clearDateFilter('inbound')" class="px-2.5 py-1.5 text-xs font-extrabold rounded-lg bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100 cursor-pointer transition">Clear Filters</button>
-                                    <div id="inbound-date-dropdown" class="hidden absolute right-0 top-full mt-1.5 w-64 bg-white rounded-xl shadow-xl border border-slate-200 z-50 p-2 space-y-1.5">
-                                        <div class="flex justify-between items-center px-2 py-1 border-b border-slate-100 text-[11px] font-black">
-                                            <button type="button" onclick="selectAllDates('inbound', true)" class="text-blue-600 hover:underline cursor-pointer">Select All</button>
-                                            <button type="button" onclick="clearDateFilter('inbound')" class="text-rose-600 hover:underline cursor-pointer">Clear Filters</button>
-                                        </div>
-                                        <div id="inbound-date-options" class="max-h-56 overflow-y-auto space-y-0.5 px-1"></div>
-                                        <div class="flex justify-end pt-1.5 px-1 border-t border-slate-100">
-                                            <button type="button" onclick="confirmDateFilter('inbound')" class="px-3 py-1 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-black cursor-pointer shadow-2xs transition">OK</button>
-                                        </div>
-                                    </div>
-                                </div>
+
+                    <div class="relative flex items-center gap-1.5" id="inbound-date-picker-wrapper">
+                        <button type="button" onclick="toggleDateDropdown('inbound-date-dropdown', event)" id="inbound-date-btn" class="px-3 py-1.5 text-xs font-extrabold rounded-xl bg-slate-50 text-slate-900 border border-slate-300 hover:bg-slate-100 cursor-pointer flex items-center gap-1.5">
+                            <span id="inbound-date-label">All Dates</span>
+                            <span class="text-[10px]">▼</span>
+                        </button>
+                        <button type="button" onclick="clearDateFilter('inbound')" class="px-2.5 py-1.5 text-xs font-extrabold rounded-xl bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100 cursor-pointer transition">Clear Filters</button>
+                        <div id="inbound-date-dropdown" class="hidden absolute right-0 top-full mt-1.5 w-64 bg-white rounded-xl shadow-xl border border-slate-200 z-50 p-2 space-y-1.5">
+                            <div class="flex justify-between items-center px-2 py-1 border-b border-slate-100 text-[11px] font-black">
+                                <button type="button" onclick="selectAllDates('inbound', true)" class="text-blue-600 hover:underline cursor-pointer">Select All</button>
+                                <button type="button" onclick="clearDateFilter('inbound')" class="text-rose-600 hover:underline cursor-pointer">Clear Filters</button>
+                            </div>
+                            <div id="inbound-date-options" class="max-h-56 overflow-y-auto space-y-0.5 px-1"></div>
+                            <div class="flex justify-end pt-1.5 px-1 border-t border-slate-100">
+                                <button type="button" onclick="confirmDateFilter('inbound')" class="px-3 py-1 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-black cursor-pointer shadow-2xs transition">OK</button>
                             </div>
                         </div>
-                        <div class="overflow-x-auto rounded-xl border border-slate-300">
-                            <table class="w-full text-left border-collapse border border-slate-300 text-sm">
-                                <thead class="bg-slate-800 text-white uppercase text-xs font-black">
-                                    <tr>
-                                        <th class="p-3 text-center border border-slate-600">REGION</th>
-                                        <th class="p-3 text-center border border-slate-600">DATE</th>
-                                        ${cpeTypesArr.map(cpe => `<th class="p-3 text-center border border-slate-600">${cpe}</th>`).join('')}
-                                        <th class="p-3 text-center bg-slate-900 border border-slate-600">TOTAL</th>
-                                        <th class="p-3 text-center bg-amber-900 border border-slate-600">DAILY HC</th>
-                                        <th class="p-3 text-center bg-blue-950 border border-slate-600">1HC KPI</th>
-                                        <th class="p-3 text-center bg-emerald-950 border border-slate-600">MEET KPI</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    ${tableRowsHtml}
-                                    <tr class="bg-slate-900 text-white font-black text-sm">
-                                        <td colspan="2" class="p-3.5 text-right uppercase tracking-wider border border-slate-700">GRAND TOTAL (${activeInboundMonth})</td>
-                                        ${cpeTypesArr.map(c => `<td class="p-3.5 text-center border border-slate-700">${filteredCpeTotals[c] ? filteredCpeTotals[c].toLocaleString() : '-'}</td>`).join('')}
-                                        <td class="p-3.5 text-center text-emerald-400 border border-slate-700">${filteredTotalQty.toLocaleString()}</td>
-                                        <td class="p-3.5 text-center text-amber-300 border border-slate-700">${grandTotalHcAllRegions}</td>
-                                        <td class="p-3.5 text-center text-cyan-300 border border-slate-700">${overall1HcStr}</td>
-                                        <td class="p-3.5 text-center border border-slate-700">${overallMeetBadge}</td>
-                                    </tr>
-                                </tbody>
-                            </table>
+                    </div>
+                </div>
+            `;
+
+            container.innerHTML = `
+                <div class='bg-white p-6 rounded-2xl border border-slate-200 shadow-sm font-bold space-y-5'>
+                    <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center border-b border-slate-100 pb-3 gap-2">
+                        <div>
+                            <h3 class='text-lg font-black text-slate-950'>${weekKey} Inbound Report (${activeInboundMonth})</h3>
+                            <p class='text-xs text-slate-500 font-bold'>Daily Inbound Matrix by Region, Device Type, HC &amp; KPI.</p>
                         </div>
+                    </div>
+                    ${regionFilterBarHtml}
+                    <div class="overflow-x-auto rounded-xl border border-slate-300 shadow-sm">
+                        <table class="w-full text-left border-collapse border border-slate-300 text-xs">
+                            <thead class="bg-slate-800 text-white uppercase font-black">
+                                ${headerRow1}
+                                ${headerRow2}
+                            </thead>
+                            <tbody>
+                                ${matrixRowsHtml}
+                                ${footerRowHtml}
+                            </tbody>
+                        </table>
                     </div>
                 </div>
             `;
@@ -4023,59 +4116,81 @@
             if (pendingDateSelections.inbound === null) {
                 renderDateCheckboxList('inbound', availableInboundReportDates, selectedInboundReportDates, 'All Dates');
             }
-
-            setTimeout(() => {
-                let ctx = document.getElementById('regionalPieChart');
-                if (ctx) {
-                    if (pieChartInstance) pieChartInstance.destroy();
-                    let regLabels = Object.keys(filteredRegionalTotals).sort();
-                    let regValues = regLabels.map(r => filteredRegionalTotals[r]);
-                    let bgColors = regLabels.map(r => regColors[r] || '#64748b');
-                    pieChartInstance = new Chart(ctx, {
-                        type: 'doughnut',
-                        data: { labels: regLabels, datasets: [{ data: regValues, backgroundColor: bgColors, borderWidth: 2, borderColor: '#ffffff' }] },
-                        options: { 
-                            responsive: true, 
-                            maintainAspectRatio: false, 
-                            plugins: { legend: { position: 'right', labels: { font: { weight: 'bold', size: 11 }, color: '#0f172a' } } }, 
-                            cutout: '62%' 
-                        }
-                    });
-                }
-            }, 100);
         }
 
-        function classifyFailure(statusRaw) {
-            if (!statusRaw) return null;
-            let s = String(statusRaw).toLowerCase();
-            if (s === 'pass' || s === 'ok' || s === 'true') return null;
+        function switchInboundReportRegion(regName) {
+            activeInboundReportRegion = regName;
+            renderInboundWeek(activeInboundWeek);
+        }
 
-            if (s.includes('rx_power') || s.includes('rx power')) return 'Rx Power';
-            if (s.includes('tx_power') || s.includes('tx power')) return 'Tx Power';
-            if (s.includes('bias')) return 'Bias Current';
-            if (s.includes('volt')) return 'Voltage';
-            if (s.includes('temp')) return 'Temperature';
-            if (s.includes('online')) return 'Online';
-            if (s.includes('offline')) return 'Offline';
-            if (s.includes('bip8') || s.includes('bip')) return 'BIP8';
-            if (s.includes('dying') || s.includes('gasp')) return 'Dying Gasp';
-            if (s.includes('los') || s.includes('loss')) return 'LOS';
+        function renderRegionalCharts(allRegionalTotals, regWeeksData) {
+            let ctxMulti = document.getElementById('regionalMultiBarChart');
+            if (ctxMulti) {
+                if (multiBarChartInstance) multiBarChartInstance.destroy();
+                multiBarChartInstance = new Chart(ctxMulti.getContext('2d'), {
+                    type: 'bar',
+                    data: {
+                        labels: ['Week 1 (1-7)', 'Week 2 (8-14)', 'Week 3 (15-21)', 'Week 4 (22-End)'],
+                        datasets: [
+                            { label: 'ENUO', data: regWeeksData['ENUO'], backgroundColor: '#2563eb', borderRadius: 4 },
+                            { label: 'HGAO', data: regWeeksData['HGAO'], backgroundColor: '#f59e0b', borderRadius: 4 },
+                            { label: 'MYFO', data: regWeeksData['MYFO'], backgroundColor: '#10b981', borderRadius: 4 }
+                        ]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: { legend: { position: 'bottom', labels: { font: { weight: 'bold', size: 11 }, color: '#0f172a' } } },
+                        scales: {
+                            x: { ticks: { font: { weight: 'bold' }, color: '#0f172a' } },
+                            y: { beginAtZero: true, ticks: { font: { weight: 'bold' }, color: '#0f172a' } }
+                        }
+                    }
+                });
+            }
+        }
 
-            return 'Other';
+        function normalizeOnuStatus(val) {
+            let s = String(val || '').trim().toLowerCase();
+            if (!s) return 'unknown';
+            if (s === 'pass' || s === 'ok' || s === 'true' || s === 'normal' || s === 'online') return 'pass';
+            if (s === 'fail' || s === 'failed' || s === 'error' || s === 'false' || s === 'alarm' || s.startsWith('fail')) return 'fail';
+            if (s === 'unknown' || s === 'n/a' || s === '#n/a' || s === '-') return 'unknown';
+            return 'fail';
+        }
+
+        function getOnuOltHostName(row) {
+            let olt = String(
+                getVal(row, ['OLT Hostname', 'OLT Host Name', 'OLT', 'Host'], 13) || ''
+            ).trim();
+            return olt || 'Unknown OLT';
+        }
+
+        function getOnuDeviceName(row) {
+            let devName = String(
+                getVal(row, ['Devices Name', 'Device Name', 'Device', 'Model', 'ONU Type'], -1) || ''
+            ).trim();
+            if (devName) return devName.toUpperCase();
+            let verRaw = String(getVal(row, ['Version', 'Software Version', 'FW Version'], -1) || '').trim();
+            if (verRaw) {
+                let parts = verRaw.split('_');
+                return (parts[0] || verRaw).trim().toUpperCase();
+            }
+            return 'UNKNOWN';
         }
 
         function detectOnuRegion(row) {
-            let regRaw = String(getVal(row, ['Region', 'Regional', 'Area', 'Branch'], -1)).trim().toUpperCase();
+            let regRaw = String(getVal(row, ['Region', 'Regional', 'Area', 'Branch'], -1) || '').trim().toUpperCase();
             if (regRaw.includes('ENUO')) return 'ENUO';
             if (regRaw.includes('HGAO')) return 'HGAO';
-            if (regRaw.includes('MYFO')) return 'MYFO';
+            if (regRaw.includes('MYFO') || regRaw.includes('MDY') || regRaw.includes('MANDALAY')) return 'MYFO';
 
-            let olt = String(getVal(row, ['OLT'], 2)).trim().toUpperCase();
-            let pon = String(getVal(row, ['PON'], 3)).trim().toUpperCase();
+            let olt = getOnuOltHostName(row).toUpperCase();
+            let pon = String(getVal(row, ['PON'], -1) || '').trim().toUpperCase();
             let combined = `${olt} ${pon}`;
             if (combined.includes('ENUO')) return 'ENUO';
             if (combined.includes('HGAO')) return 'HGAO';
-            if (combined.includes('MYFO')) return 'MYFO';
+            if (combined.includes('MYFO') || combined.includes('MDY')) return 'MYFO';
 
             if (olt.startsWith('10.22') || olt.startsWith('172.16')) return 'ENUO';
             if (olt.startsWith('10.23') || olt.startsWith('172.17')) return 'HGAO';
@@ -4084,14 +4199,19 @@
             return 'HGAO';
         }
 
-        function extractModelFromVersion(verRaw, fallbackModel) {
-            let vStr = String(verRaw || '').trim();
-            if (!vStr) return fallbackModel || 'Unknown';
-            let parts = vStr.split('_');
-            if (parts.length > 0 && parts[0].trim() !== '') {
-                return parts[0].trim().toUpperCase();
-            }
-            return vStr.toUpperCase();
+        function getOnuParameterStatuses(row) {
+            return {
+                'Rx': normalizeOnuStatus(getVal(row, ['Rx Status', 'Rx', 'RX'], -1)),
+                'Tx': normalizeOnuStatus(getVal(row, ['Tx Status', 'Tx', 'TX'], -1)),
+                'Bias': normalizeOnuStatus(getVal(row, ['Bias Status', 'Bias'], -1)),
+                'Volt': normalizeOnuStatus(getVal(row, ['Voltage Status', 'Volt Status', 'Voltage', 'Volt'], -1)),
+                'Temp': normalizeOnuStatus(getVal(row, ['Temp Status', 'Temperature Status', 'Temp', 'Temperature'], -1)),
+                'Online': normalizeOnuStatus(getVal(row, ['Online Status', 'Online'], -1)),
+                'Offline': normalizeOnuStatus(getVal(row, ['Offline Status', 'Offline'], -1)),
+                'BIP8': normalizeOnuStatus(getVal(row, ['BIP8 Status', 'BIP8', 'BIP'], -1)),
+                'Gasp': normalizeOnuStatus(getVal(row, ['Dying Gasp Status', 'Gasp Status', 'Dying Gasp', 'Gasp'], -1)),
+                'LOS': normalizeOnuStatus(getVal(row, ['LOS Status', 'LOS', 'Loss'], -1))
+            };
         }
 
         function updateOnuDashboard() {
@@ -4099,16 +4219,20 @@
             let typeLabel = "First Test";
 
             if (currentTestType === 'first') {
-                activeRows = onuData.firstTest;
+                activeRows = onuData.firstTest || [];
                 typeLabel = "First Test";
             } else if (currentTestType === 'second') {
-                activeRows = onuData.secondTest;
+                activeRows = onuData.secondTest || [];
                 typeLabel = "Second Test";
             } else if (currentTestType === 'exchange') {
-                activeRows = onuData.exchangeTest;
+                activeRows = onuData.exchangeTest || [];
                 typeLabel = "Exchange";
             } else {
-                activeRows = [...onuData.firstTest, ...onuData.secondTest, ...onuData.exchangeTest];
+                activeRows = [
+                    ...(onuData.firstTest || []),
+                    ...(onuData.secondTest || []),
+                    ...(onuData.exchangeTest || [])
+                ];
                 typeLabel = currentTestType === 'daily' ? "Daily Combined" : "Monthly Combined";
             }
 
@@ -4116,32 +4240,30 @@
                 activeRows = activeRows.filter(row => detectOnuRegion(row) === currentOnuRegion);
             }
 
+            const paramKeys = ['Rx', 'Tx', 'Bias', 'Volt', 'Temp', 'Online', 'Offline', 'BIP8', 'Gasp', 'LOS'];
+
             let totalTested = 0, passedCount = 0, failedCount = 0;
             let oltStats = {};
-            let failureCounts = {
-                'Rx Power': 0, 'Tx Power': 0, 'Bias Current': 0, 'Voltage': 0, 'Temperature': 0,
-                'Online': 0, 'Offline': 0, 'BIP8': 0, 'Dying Gasp': 0, 'LOS': 0
-            };
+            let failureCounts = {};
+            paramKeys.forEach(k => failureCounts[k] = 0);
+
             let deviceModelStats = {};
             let deviceParamMatrix = {};
             let periodBreakdown = {};
 
             activeRows.forEach(row => {
-                let dateStr = parseLocalDate(getVal(row, ['Date', 'Timestamp'], 0));
-                let olt = String(getVal(row, ['OLT'], 2) || 'Unknown OLT').trim();
-                let verRaw = String(getVal(row, ['Version', 'Software Version', 'FW Version'], 10)).trim();
-                let fallbackModel = String(getVal(row, ['Device', 'Model', 'ONU Type'], 5) || 'Unknown').trim();
-                let model = extractModelFromVersion(verRaw, fallbackModel);
+                let dateStr = parseLocalDate(getVal(row, ['Date', 'Time', 'Timestamp'], 0));
+                let serial = String(getVal(row, ['ONU Serial', 'Serial'], 1) || '').trim();
+                let overallRaw = getVal(row, ['Overall Status', 'Overall'], 2);
+                let overallNorm = normalizeOnuStatus(overallRaw);
 
-                let status = String(getVal(row, ['Status'], 9) || getVal(row, ['Result'], 8) || '').trim();
-                let remark = String(getVal(row, ['Remark', 'Reason', 'Failure'], 11) || '').trim();
-                let checkText = `${status} ${remark}`;
+                if (!dateStr && !serial && !String(overallRaw || '').trim()) return;
 
-                if (!dateStr && !olt && !status) return;
+                let olt = getOnuOltHostName(row);
+                let model = getOnuDeviceName(row);
+                let isPass = overallNorm === 'pass';
+
                 totalTested++;
-
-                let failReason = classifyFailure(checkText);
-                let isPass = (failReason === null && status.toLowerCase().includes('pass'));
 
                 if (!oltStats[olt]) oltStats[olt] = { total: 0, pass: 0, fail: 0 };
                 oltStats[olt].total++;
@@ -4150,10 +4272,8 @@
                 deviceModelStats[model].total++;
 
                 if (!deviceParamMatrix[model]) {
-                    deviceParamMatrix[model] = {
-                        'Rx Power': 0, 'Tx Power': 0, 'Bias Current': 0, 'Voltage': 0, 'Temperature': 0,
-                        'Online': 0, 'Offline': 0, 'BIP8': 0, 'Dying Gasp': 0, 'LOS': 0, totalFail: 0
-                    };
+                    deviceParamMatrix[model] = { totalFail: 0 };
+                    paramKeys.forEach(k => deviceParamMatrix[model][k] = 0);
                 }
 
                 let periodKey = dateStr || 'Unknown';
@@ -4173,10 +4293,20 @@
                     oltStats[olt].fail++;
                     deviceModelStats[model].fail++;
                     periodBreakdown[periodKey].fail++;
+                }
 
-                    let cat = failReason || 'Other';
-                    if (failureCounts[cat] !== undefined) failureCounts[cat]++;
-                    if (deviceParamMatrix[model][cat] !== undefined) deviceParamMatrix[model][cat]++;
+                let pStatuses = getOnuParameterStatuses(row);
+                let rowHasParamFail = false;
+                paramKeys.forEach(pk => {
+                    if (pStatuses[pk] === 'fail') {
+                        failureCounts[pk]++;
+                        deviceParamMatrix[model][pk]++;
+                        deviceParamMatrix[model].totalFail++;
+                        rowHasParamFail = true;
+                    }
+                });
+
+                if (!isPass && !rowHasParamFail) {
                     deviceParamMatrix[model].totalFail++;
                 }
             });
@@ -4194,7 +4324,7 @@
             let titleEl = document.getElementById('chart-comparison-title');
             if (titleEl) titleEl.innerText = `${typeLabel}${regionLabelSuffix} - Pass vs Fail & Total Comparison`;
 
-            let oltLabels = Object.keys(oltStats).slice(0, 10);
+            let oltLabels = Object.keys(oltStats).sort();
             let oltPassArr = oltLabels.map(k => oltStats[k].pass);
             let oltFailArr = oltLabels.map(k => oltStats[k].fail);
             let oltTotalArr = oltLabels.map(k => oltStats[k].total);
@@ -4218,13 +4348,13 @@
                         plugins: { legend: { position: 'bottom', labels: { font: { weight: 'bold', size: 11 }, color: '#0f172a' } } },
                         scales: {
                             x: { ticks: { font: { weight: 'bold' }, color: '#0f172a' } },
-                            y: { ticks: { font: { weight: 'bold' }, color: '#0f172a' } }
+                            y: { beginAtZero: true, ticks: { font: { weight: 'bold' }, color: '#0f172a' } }
                         }
                     }
                 });
             }
 
-            let failLabels = Object.keys(failureCounts).filter(k => failureCounts[k] > 0);
+            let failLabels = paramKeys.filter(k => failureCounts[k] > 0);
             let failValues = failLabels.map(k => failureCounts[k]);
             let failColors = ['#f43f5e', '#fb923c', '#facc15', '#38bdf8', '#a855f7', '#ec4899', '#64748b', '#14b8a6', '#8b5cf6', '#ef4444'];
 
@@ -4234,8 +4364,13 @@
                 failureChartInstance = new Chart(ctxFail, {
                     type: 'doughnut',
                     data: {
-                        labels: failLabels.length ? failLabels : ['No Failures'],
-                        datasets: [{ data: failValues.length ? failValues : [1], backgroundColor: failValues.length ? failColors : ['#e2e8f0'], borderWidth: 2, borderColor: '#ffffff' }]
+                        labels: failLabels.length ? failLabels : ['No Parameter Failures'],
+                        datasets: [{
+                            data: failValues.length ? failValues : [1],
+                            backgroundColor: failValues.length ? failColors : ['#e2e8f0'],
+                            borderWidth: 2,
+                            borderColor: '#ffffff'
+                        }]
                     },
                     options: {
                         responsive: true,
@@ -4248,8 +4383,8 @@
 
             let paramTbody = document.getElementById('param-summary-tbody');
             let sortedMatrixModels = Object.keys(deviceParamMatrix).sort();
-            let paramKeys = ['Rx Power', 'Tx Power', 'Bias Current', 'Voltage', 'Temperature', 'Online', 'Offline', 'BIP8', 'Dying Gasp', 'LOS'];
-            let colTotals = { 'Rx Power': 0, 'Tx Power': 0, 'Bias Current': 0, 'Voltage': 0, 'Temperature': 0, 'Online': 0, 'Offline': 0, 'BIP8': 0, 'Dying Gasp': 0, 'LOS': 0, totalFail: 0 };
+            let colTotals = { totalFail: 0 };
+            paramKeys.forEach(pk => colTotals[pk] = 0);
 
             if (paramTbody) {
                 if (sortedMatrixModels.length === 0) {
@@ -4262,16 +4397,7 @@
                         return `
                             <tr class="hover:bg-slate-50 border-b border-slate-200">
                                 <td class="p-2 border border-slate-200 font-black text-slate-900 bg-slate-50/50">${m}</td>
-                                <td class="p-2 border border-slate-200 text-center ${d['Rx Power'] ? 'text-rose-600 font-black' : 'text-slate-400'}">${d['Rx Power']}</td>
-                                <td class="p-2 border border-slate-200 text-center ${d['Tx Power'] ? 'text-rose-600 font-black' : 'text-slate-400'}">${d['Tx Power']}</td>
-                                <td class="p-2 border border-slate-200 text-center ${d['Bias Current'] ? 'text-rose-600 font-black' : 'text-slate-400'}">${d['Bias Current']}</td>
-                                <td class="p-2 border border-slate-200 text-center ${d['Voltage'] ? 'text-rose-600 font-black' : 'text-slate-400'}">${d['Voltage']}</td>
-                                <td class="p-2 border border-slate-200 text-center ${d['Temperature'] ? 'text-rose-600 font-black' : 'text-slate-400'}">${d['Temperature']}</td>
-                                <td class="p-2 border border-slate-200 text-center ${d['Online'] ? 'text-rose-600 font-black' : 'text-slate-400'}">${d['Online']}</td>
-                                <td class="p-2 border border-slate-200 text-center ${d['Offline'] ? 'text-rose-600 font-black' : 'text-slate-400'}">${d['Offline']}</td>
-                                <td class="p-2 border border-slate-200 text-center ${d['BIP8'] ? 'text-rose-600 font-black' : 'text-slate-400'}">${d['BIP8']}</td>
-                                <td class="p-2 border border-slate-200 text-center ${d['Dying Gasp'] ? 'text-rose-600 font-black' : 'text-slate-400'}">${d['Dying Gasp']}</td>
-                                <td class="p-2 border border-slate-200 text-center ${d['LOS'] ? 'text-rose-600 font-black' : 'text-slate-400'}">${d['LOS']}</td>
+                                ${paramKeys.map(pk => `<td class="p-2 border border-slate-200 text-center ${d[pk] ? 'text-rose-600 font-black' : 'text-slate-400'}">${d[pk]}</td>`).join('')}
                                 <td class="p-2 border border-slate-200 text-center font-black text-rose-700 bg-rose-50/40">${d.totalFail}</td>
                             </tr>
                         `;
@@ -4403,12 +4529,16 @@
             }
         }
 
-        window.addEventListener('DOMContentLoaded', () => {
-            loadAllData();
+        function startAutoReload() {
             if (autoReloadTimerId) clearInterval(autoReloadTimerId);
             autoReloadTimerId = setInterval(() => {
                 loadAllData();
             }, AUTO_RELOAD_INTERVAL_MS);
+        }
+
+        window.addEventListener('DOMContentLoaded', () => {
+            loadAllData();
+            startAutoReload();
         });
     </script>
 </body>
