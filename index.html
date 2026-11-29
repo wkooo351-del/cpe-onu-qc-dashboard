@@ -2332,8 +2332,7 @@
                     const csvRes = await fetch(csvUrl);
                     if (csvRes.ok) {
                         const csvText = await csvRes.text();
-                        const lines = csvText.split(/
-?
+                        const lines = csvText.split(/\r?\n/).filter(l => l.trim() !== '');
 /).filter(l => l.trim() !== '');
                         const parsedRows = lines.map(parseCsvLine);
                         return rowsToSheetObjects(parsedRows);
