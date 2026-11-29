@@ -1565,23 +1565,34 @@
         }
 
         function classifyAttendanceRecord(row) {
-            let after830Raw = String(getVal(row, ['After 8:30 AM', 'After 8:30 AM/Leave', 'Categories', 'Category'], 2) || '').trim();
-            let valLower = after830Raw.toLowerCase();
+            let catRaw = String(getVal(row, ['Categories', 'Category', 'After 8:30 AM/Leave', 'After 8:30 AM'], 2) || '').trim();
+            let catLower = catRaw.toLowerCase();
+            let kpiValRaw = String(getVal(row, ['KPI', 'After 8:30'], 3) || '').trim();
 
-            if (valLower.includes('leave')) {
+            if (catLower.includes('leave') || kpiValRaw.toLowerCase() === 'leave') {
                 return {
                     status: 'Leave',
-                    code: '0',
-                    rawCategory: 'Leave',
+                    code: 'Leave',
+                    rawCategory: catRaw || 'Leave',
                     badgeClass: 'bg-amber-100 text-amber-800',
                     textClass: 'text-amber-700'
                 };
             }
 
+            if (kpiValRaw === '1' || Number(kpiValRaw) === 1) {
+                return {
+                    status: 'ON TIME',
+                    code: '1',
+                    rawCategory: catRaw || 'After 8:30',
+                    badgeClass: 'bg-emerald-100 text-emerald-800',
+                    textClass: 'text-emerald-700'
+                };
+            }
+
             return {
-                status: 'After 8:30',
+                status: 'LATE',
                 code: '0',
-                rawCategory: 'After 8:30',
+                rawCategory: catRaw || 'After 8:30',
                 badgeClass: 'bg-rose-100 text-rose-800',
                 textClass: 'text-rose-700'
             };
@@ -1658,7 +1669,8 @@
 
             records.sort((a, b) => a.date.localeCompare(b.date) || a.name.localeCompare(b.name));
 
-            let after830Count = records.filter(r => r.status !== 'Leave').length;
+            let onTimeCount = records.filter(r => r.status === 'ON TIME').length;
+            let lateCount = records.filter(r => r.status === 'LATE').length;
             let leaveCount = records.filter(r => r.status === 'Leave').length;
 
             let rowsHtml = "";
@@ -1668,7 +1680,9 @@
                 rowsHtml = records.map(rec => {
                     let rowBg = rec.status === 'Leave'
                         ? 'bg-amber-50/55 hover:bg-amber-100/55'
-                        : 'bg-rose-50/55 hover:bg-rose-100/55';
+                        : (rec.status === 'ON TIME'
+                            ? 'bg-emerald-50/55 hover:bg-emerald-100/55'
+                            : 'bg-rose-50/55 hover:bg-rose-100/55');
 
                     let regionBadge = rec.region === 'ENUO'
                         ? 'bg-blue-100 text-blue-800 border border-blue-200'
@@ -1698,7 +1712,7 @@
                 <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center border-b border-slate-100 pb-3 gap-2">
                     <div>
                         <h3 class="text-sm font-black text-slate-900">Attendance Summary (Team KPI and Attendance)</h3>
-                        <p class="text-xs text-slate-500 font-bold">Total: ${records.length} • After 8:30: <span class="text-rose-700">${after830Count}</span> • Leave: <span class="text-amber-700">${leaveCount}</span></p>
+                        <p class="text-xs text-slate-500 font-bold">Total: ${records.length} • ON TIME: <span class="text-emerald-700">${onTimeCount}</span> • LATE: <span class="text-rose-700">${lateCount}</span> • Leave: <span class="text-amber-700">${leaveCount}</span></p>
                     </div>
                     <div class="relative flex items-center gap-1.5" id="attendance-date-picker-wrapper">
                         <button type="button" onclick="toggleDateDropdown('attendance-date-dropdown', event)" id="attendance-date-btn" class="px-3 py-1.5 text-xs font-extrabold rounded-xl bg-slate-50 text-slate-900 border border-slate-300 hover:bg-slate-100 cursor-pointer flex items-center gap-1.5">
