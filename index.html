@@ -733,8 +733,8 @@
         }
 
         function escapeJsSingleQuote(str) {
-            return String(str || '').replace(/\/g, '\\').replace(/'/g, "\'");
-        }
+  return String(str || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+}
 
         function getVal(rowObj, headerCandidates, fallbackIndex) {
             if (!rowObj) return '';
