@@ -3926,7 +3926,7 @@
                     let oneHcKpi = hcVal > 0 ? Math.round(dayObj.total / hcVal) : 0;
                     let meetKpiHtml = `<span class="text-slate-400">-</span>`;
                     if (hcVal > 0) {
-                        meetKpiHtml = oneHcKpi >= 150
+                        meetKpiHtml = oneHcKpi >= 50
                             ? `<span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 font-black text-[10px]">YES</span>`
                             : `<span class="px-2 py-0.5 rounded bg-rose-100 text-rose-700 font-black text-[10px]">NO</span>`;
                     }
@@ -3969,7 +3969,7 @@
                 let regOneHcKpi = regTotalHc > 0 ? Math.round(regTotalQty / regTotalHc) : 0;
                 let regMeetHtml = `<span class="text-slate-400">-</span>`;
                 if (regTotalHc > 0) {
-                    regMeetHtml = regOneHcKpi >= 150
+                    regMeetHtml = regOneHcKpi >= 50
                         ? `<span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 font-black text-[10px]">YES</span>`
                         : `<span class="px-2 py-0.5 rounded bg-rose-100 text-rose-700 font-black text-[10px]">NO</span>`;
                 }
@@ -4003,7 +4003,7 @@
             let grandOneHcKpi = grandTotalHc > 0 ? Math.round(grandTotalQty / grandTotalHc) : 0;
             let grandMeetHtml = `<span class="text-slate-400">-</span>`;
             if (grandTotalHc > 0) {
-                grandMeetHtml = grandOneHcKpi >= 150
+                grandMeetHtml = grandOneHcKpi >= 50
                     ? `<span class="px-2 py-0.5 rounded bg-emerald-500 text-white font-black text-[10px]">YES</span>`
                     : `<span class="px-2 py-0.5 rounded bg-rose-500 text-white font-black text-[10px]">NO</span>`;
             }
