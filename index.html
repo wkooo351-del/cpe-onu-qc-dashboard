@@ -1836,6 +1836,12 @@
             if (regKey === 'MDY') {
                 return rowMatchesRegionalTab(row, 'MYFO') || fullText.includes('MDY') || fullText.includes('MYFO') || fullText.includes('MANDALAY');
             }
+            if (regKey === 'ENUO') {
+                return rowMatchesRegionalTab(row, 'ENUO') || fullText.includes('ENUO') || fullText.includes('YGN') || fullText.includes('YANGON');
+            }
+            if (regKey === 'HGAO') {
+                return rowMatchesRegionalTab(row, 'HGAO') || fullText.includes('HGAO') || fullText.includes('YGN') || fullText.includes('YANGON');
+            }
             return rowMatchesRegionalTab(row, regKey) || new RegExp(`\\b${regKey}\\b`).test(fullText);
         }
 
