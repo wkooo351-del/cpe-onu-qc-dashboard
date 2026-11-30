@@ -1968,18 +1968,20 @@
                 if (!dt || !/^\d{4}-\d{2}-\d{2}$/.test(dt)) return;
 
                 let jd = String(getVal(row, ['Daily (JD)', 'JD', 'Daily'], 4) || '').trim().toLowerCase();
-                let qtyRaw = parseFloat(getVal(row, ['KPI', 'Qty', 'Quantity', 'Total'], 3));
+let qtyRaw = parseFloat(getVal(row, ['KPI', 'Qty', 'Quantity', 'Total'], 3));
 
-                let isCleaningJd = jd.includes('clean');
-                let isRunJd = jd === 'run' || jd.includes('terminal') || jd.includes('term') || jd === 'use' || jd.includes('reprovision');
-                let isTestJd = jd.includes('speed test') || jd.includes('speed') || jd.includes('dbm') || jd.includes('lan port') || jd.includes('lan');
+let isCleaningJd = jd.includes('clean');
+let isRunJd = jd === 'run' || jd === 'terminal' || jd.includes('terminal');
+let isTestJd = jd.includes('speed test') || jd.includes('speed') || jd.includes('dbm') || jd.includes('lan port') || jd.includes('lan');
 
-                let rawArr = row['_rawArray'] || [];
-                let deviceNameText = String(
-                    getVal(row, ['Device Name', 'Device', 'Model', 'CPE Type'], 2) || rawArr[2] || ''
-                ).trim().toUpperCase();
-                let isFfoDevice = deviceNameText.includes('FFO');
-                let isFfoCleaningJd = isCleaningJd && isFfoDevice;
+let rawArr = row['_rawArray'] || [];
+let deviceNameText = String(
+    getVal(row, ['Device Name', 'Device', 'Model', 'CPE Type'], 2) || rawArr[2] || ''
+).trim().toUpperCase();
+let isFfoDevice = deviceNameText.includes('FFO');
+let isFfoCleaningJd = isCleaningJd && isFfoDevice;
+
+let isQcInboundRow = isFfoCleaningJd || isRunJd;
 
                 if (rowMatchesQcRegion(row, activeQcTestRegion)) {
                     if (isFfoCleaningJd || isRunJd) {
