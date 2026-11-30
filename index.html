@@ -1967,24 +1967,32 @@
                 let dt = parseLocalDate(getVal(row, ['Date'], 0));
                 if (!dt || !/^\d{4}-\d{2}-\d{2}$/.test(dt)) return;
 
-                let jd = String(getVal(row, ['Daily (JD)', 'JD', 'Daily'], 4) || '').trim().toLowerCase();
-let qtyRaw = parseFloat(getVal(row, ['KPI', 'Qty', 'Quantity', 'Total'], 3));
+                let jd = String(getVal(row, ['Daily (JD)', 'JD', 'Daily', 'Daily JD'], 4) || '').trim().toLowerCase();
+                let qtyRaw = parseFloat(getVal(row, ['KPI', 'Qty', 'QTY', 'Quantity', 'Total'], 3));
+                let macStr = String(getVal(row, ['MAC', 'Mac Address'], 5) || '').trim();
+                let hasValidMac = isValidRegionalMac(macStr);
 
-let isCleaningJd = jd.includes('clean');
-let isRunJd = jd === 'run' || jd === 'terminal' || jd.includes('terminal');
-let isTestJd = jd.includes('speed test') || jd.includes('speed') || jd.includes('dbm') || jd.includes('lan port') || jd.includes('lan');
+                let isCleaningJd = jd.includes('clean');
+                let isRunJd = jd === 'run' || jd === 'terminal' || jd.includes('terminal');
+                let isTestJd = jd.includes('speed test') || jd.includes('speed') || jd.includes('dbm') || jd.includes('lan port') || jd.includes('lan') || jd.includes('qc') || jd.includes('test');
 
-let rawArr = row['_rawArray'] || [];
-let deviceNameText = String(
-    getVal(row, ['Device Name', 'Device', 'Model', 'CPE Type'], 2) || rawArr[2] || ''
-).trim().toUpperCase();
-let isFfoDevice = deviceNameText.includes('FFO');
-let isFfoCleaningJd = isCleaningJd && isFfoDevice;
+                let rawArr = row['_rawArray'] || [];
+                let deviceNameText = String(
+                    getVal(row, ['Device Name', 'Device', 'Model', 'CPE Type'], 2) || rawArr[2] || ''
+                ).trim().toUpperCase();
+                let isFfoDevice = deviceNameText.includes('FFO');
+                let isFfoCleaningJd = isCleaningJd && isFfoDevice;
 
-let isQcInboundRow = isFfoCleaningJd || isRunJd;
+                // Terminal(RUN) requires valid MAC or positive Qty; Cleaning(FFO) uses Qty or 1
+                let validRunInbound = isRunJd && (hasValidMac || (!isNaN(qtyRaw) && qtyRaw > 0));
+                let isQcInboundRow = isFfoCleaningJd || validRunInbound;
+
+                let rKey = rowMatchesQcRegion(row, 'ENUO') ? 'ENUO'
+                    : (rowMatchesQcRegion(row, 'HGAO') ? 'HGAO'
+                    : (rowMatchesQcRegion(row, 'MDY') ? 'MDY' : null));
 
                 if (rowMatchesQcRegion(row, activeQcTestRegion)) {
-                    if (isFfoCleaningJd || isRunJd) {
+                    if (isQcInboundRow) {
                         let inboundUnit = (!isNaN(qtyRaw) && qtyRaw > 0) ? qtyRaw : 1;
                         inboundByDate[dt] = (inboundByDate[dt] || 0) + inboundUnit;
                     }
@@ -2002,11 +2010,8 @@ let isQcInboundRow = isFfoCleaningJd || isRunJd;
                     }
                 }
 
-                let rKey = rowMatchesQcRegion(row, 'ENUO') ? 'ENUO'
-                    : (rowMatchesQcRegion(row, 'HGAO') ? 'HGAO'
-                    : (rowMatchesQcRegion(row, 'MDY') ? 'MDY' : null));
                 if (rKey) {
-                    if (isFfoCleaningJd || isRunJd) {
+                    if (isQcInboundRow) {
                         let inboundUnit = (!isNaN(qtyRaw) && qtyRaw > 0) ? qtyRaw : 1;
                         if (!regionInboundByDate[dt]) regionInboundByDate[dt] = { ENUO: 0, HGAO: 0, MDY: 0 };
                         regionInboundByDate[dt][rKey] += inboundUnit;
@@ -2055,9 +2060,12 @@ let isQcInboundRow = isFfoCleaningJd || isRunJd;
 
             displayDates.forEach(dt => {
                 let prevDt = getPreviousIsoDate(dt);
-                let qcInbound = inboundByDate[prevDt] || 0;
-                if (qcInbound === 0) {
-                    qcInbound = getInboundFallbackQtyForDate(prevDt, activeQcTestRegion);
+                let qcInbound = 0;
+                if (activeQcTestRegion === 'ALL') {
+                    let prevRegInb = regionInboundByDate[prevDt] || { ENUO: 0, HGAO: 0, MDY: 0 };
+                    qcInbound = (prevRegInb.ENUO || 0) + (prevRegInb.HGAO || 0) + (prevRegInb.MDY || 0);
+                } else {
+                    qcInbound = inboundByDate[prevDt] || 0;
                 }
 
                 let tObj = testByDate[dt] || { total: 0, fail: 0 };
@@ -2131,7 +2139,6 @@ let isQcInboundRow = isFfoCleaningJd || isRunJd;
 
                     const getRegMetrics = (rKey) => {
                         let inb = prevRegInb[rKey] || 0;
-                        if (inb === 0) inb = getInboundFallbackQtyForDate(prevDt, rKey);
                         let t = dayReg[rKey].total || 0;
                         let p = dayReg[rKey].pass || 0;
                         let f = dayReg[rKey].fail || 0;
@@ -2303,6 +2310,23 @@ let isQcInboundRow = isFfoCleaningJd || isRunJd;
 
         async function fetchGoogleSheetData(sheetId, sheetName = "") {
             if (!sheetId || sheetId.includes("PASTE_")) return [];
+
+            if (sheetId === MDY_SHEET_ID && typeof MDY_PUB_ID !== "undefined" && MDY_PUB_ID) {
+                try {
+                    let csvUrl = `https://docs.google.com/spreadsheets/d/e/${MDY_PUB_ID}/pub?output=csv`;
+                    if (sheetName) csvUrl += `&sheet=${encodeURIComponent(sheetName)}`;
+                    const csvRes = await fetch(csvUrl);
+                    if (csvRes.ok) {
+                        const csvText = await csvRes.text();
+                        const lines = csvText.split(/\r?\n/).filter(l => l.trim() !== '');
+                        const parsedRows = lines.map(parseCsvLine);
+                        return rowsToSheetObjects(parsedRows);
+                    }
+                } catch (csvErr) {
+                    console.warn("CSV fetch fallback for MDY:", sheetName, csvErr);
+                }
+            }
+
             try {
                 let url = `https://docs.google.com/spreadsheets/d/${sheetId}/gviz/tq?tqx=out:json`;
                 if (sheetName) url += `&sheet=${encodeURIComponent(sheetName)}`;
@@ -2332,22 +2356,6 @@ let isQcInboundRow = isFfoCleaningJd || isRunJd;
                 }
             } catch (err) {
                 console.warn("gviz fetch fallback for:", sheetId, sheetName);
-            }
-
-            if (sheetId === MDY_SHEET_ID && typeof MDY_PUB_ID !== "undefined" && MDY_PUB_ID) {
-                try {
-                    let csvUrl = `https://docs.google.com/spreadsheets/d/e/${MDY_PUB_ID}/pub?output=csv`;
-                    if (sheetName) csvUrl += `&sheet=${encodeURIComponent(sheetName)}`;
-                    const csvRes = await fetch(csvUrl);
-                    if (csvRes.ok) {
-                        const csvText = await csvRes.text();
-                        const lines = csvText.split(/\r?\n/).filter(l => l.trim() !== '');
-                        const parsedRows = lines.map(parseCsvLine);
-                        return rowsToSheetObjects(parsedRows);
-                    }
-                } catch (csvErr) {
-                    console.error("CSV fetch error for MDY:", sheetName, csvErr);
-                }
             }
 
             return [];
@@ -3023,7 +3031,7 @@ let isQcInboundRow = isFfoCleaningJd || isRunJd;
             inboundLiveData = inboundLiveDataByMonth[activeInboundMonth] || getEmptyInboundMonthStructure();
             renderInboundWeek(activeInboundWeek);
 
-            regionalRawRowsCache = { ENUO: null, HGAO: null, MYFO: null };
+            regionalRawRowsCache = { YGN: null, MYFO: null };
             await populateRegionalDateFilter();
             await renderRegionalKpiView();
             await renderQcTestView();
@@ -3232,17 +3240,23 @@ let isQcInboundRow = isFfoCleaningJd || isRunJd;
         }
 
         async function getRegionalSheetRows(regionName) {
-            if (regionalRawRowsCache[regionName]) {
-                return regionalRawRowsCache[regionName];
+            let cacheKey = regionName === 'MYFO' ? 'MYFO' : 'YGN';
+            if (regionalRawRowsCache[cacheKey]) {
+                return regionalRawRowsCache[cacheKey];
             }
-            let sheetId = regionName === 'MYFO' ? MDY_SHEET_ID : STAFF_SHEET_ID;
-            let candidateSheets = regionName === 'MYFO'
-                ? ["Dec 26", "Dec'26", "December 26", "Nov 26", "Oct 26", "Sep 26", "Aug 26", "July 26"]
-                : ["Dec 26", "Dec'26", "December 26", "Nov 26", "Oct 26", "YGN-2026", "YGN 2026"];
-
-            let rows = await fetchFlexibleSheet(sheetId, candidateSheets);
-            regionalRawRowsCache[regionName] = rows || [];
-            return regionalRawRowsCache[regionName];
+            if (cacheKey === 'MYFO') {
+                let mdyRows = (jdKpiRawRowsBySource["MDY-2026"] && jdKpiRawRowsBySource["MDY-2026"].length > 0)
+                    ? jdKpiRawRowsBySource["MDY-2026"]
+                    : await fetchFlexibleSheet(MDY_SHEET_ID, ["MDY-2026", "MDY 2026", "Dec 26", "Dec'26", "December 26", "Nov 26", "Oct 26", "Sep 26", "Aug 26", "July 26"]);
+                regionalRawRowsCache['MYFO'] = mdyRows || [];
+                return regionalRawRowsCache['MYFO'];
+            } else {
+                let ygnRows = (jdKpiRawRowsBySource["YGN-2026"] && jdKpiRawRowsBySource["YGN-2026"].length > 0)
+                    ? jdKpiRawRowsBySource["YGN-2026"]
+                    : await fetchFlexibleSheet(STAFF_SHEET_ID, ["YGN-2026", "YGN 2026", "Dec 26", "Dec'26", "December 26", "Nov 26", "Oct 26"]);
+                regionalRawRowsCache['YGN'] = ygnRows || [];
+                return regionalRawRowsCache['YGN'];
+            }
         }
 
         async function populateRegionalDateFilter() {
@@ -3271,7 +3285,23 @@ let isQcInboundRow = isFfoCleaningJd || isRunJd;
             return true;
         }
 
-        function rowMatchesRegionalTab(row, regionName) {
+        function getEmployeeRegionFromAttendance(empName) {
+            let cleanEmp = String(empName || '').trim().toLowerCase();
+            if (!cleanEmp) return '';
+            for (let i = (teamAttendanceRawRows || []).length - 1; i >= 0; i--) {
+                let r = teamAttendanceRawRows[i];
+                let n = String(getVal(r, ['Name', 'Employee', 'Staff Name'], 1) || '').trim().toLowerCase();
+                if (n === cleanEmp) {
+                    let reg = String(getVal(r, ['Region', 'Regional', 'Area', 'Hub'], 4) || '').trim().toUpperCase();
+                    if (reg.includes('ENUO')) return 'ENUO';
+                    if (reg.includes('HGAO')) return 'HGAO';
+                    if (reg.includes('MYFO') || reg.includes('MDY') || reg.includes('MANDALAY')) return 'MYFO';
+                }
+            }
+            return '';
+        }
+
+        function detectRowRegionKey(row) {
             let rawArr = row['_rawArray'] || [];
             let headers = row['_headers'] || [];
 
@@ -3280,18 +3310,30 @@ let isQcInboundRow = isFfoCleaningJd || isRunJd;
                 let v = String(rawArr[i] || '').trim().toUpperCase();
                 if (!v) continue;
                 if (h.includes('region') || h.includes('area') || h.includes('hub') || h.includes('branch') || h.includes('location')) {
-                    if (regionName === 'MYFO') {
-                        return v.includes('MYFO') || v.includes('MDY') || v.includes('MANDALAY');
-                    }
-                    return v === regionName || v.includes(regionName);
+                    if (v.includes('ENUO')) return 'ENUO';
+                    if (v.includes('HGAO')) return 'HGAO';
+                    if (v.includes('MYFO') || v.includes('MDY') || v.includes('MANDALAY')) return 'MYFO';
                 }
             }
 
             let fullText = rawArr.map(x => String(x || '')).join(' ').toUpperCase();
-            if (regionName === 'MYFO') {
-                return fullText.includes('MYFO') || fullText.includes('MDY') || fullText.includes('MANDALAY');
+            if (/\bENUO\b/.test(fullText) || fullText.includes('ENUO')) return 'ENUO';
+            if (/\bHGAO\b/.test(fullText) || fullText.includes('HGAO')) return 'HGAO';
+            if (/\bMYFO\b/.test(fullText) || /\bMDY\b/.test(fullText) || fullText.includes('MANDALAY')) return 'MYFO';
+
+            let empName = String(getVal(row, ['Name', 'Employee', 'Staff Name'], 1) || '').trim();
+            let attReg = getEmployeeRegionFromAttendance(empName);
+            if (attReg) return attReg;
+
+            return '';
+        }
+
+        function rowMatchesRegionalTab(row, regionName) {
+            let detected = detectRowRegionKey(row);
+            if (detected) {
+                return detected === regionName;
             }
-            return new RegExp(`\\b${regionName}\\b`).test(fullText) || fullText.includes(regionName);
+            return false;
         }
 
         function updateRegionalModeButtonsUI() {
