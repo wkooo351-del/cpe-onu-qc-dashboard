@@ -1963,18 +1963,22 @@
             let regionTestByDate = {};
             let testDatesSet = new Set();
 
-            monthScopedRows.forEach(row => {
+            // Deduplicate test counts per (Date, Region, MAC/Serial) so multiple sub-checks on the same device do not inflate Total Test
+            let seenTestKeys = new Set();
+            let seenRegionTestKeys = new Set();
+
+            monthScopedRows.forEach((row, rowIdx) => {
                 let dt = parseLocalDate(getVal(row, ['Date'], 0));
                 if (!dt || !/^\d{4}-\d{2}-\d{2}$/.test(dt)) return;
 
                 let jd = String(getVal(row, ['Daily (JD)', 'JD', 'Daily', 'Daily JD'], 4) || '').trim().toLowerCase();
                 let qtyRaw = parseFloat(getVal(row, ['KPI', 'Qty', 'QTY', 'Quantity', 'Total'], 3));
-                let macStr = String(getVal(row, ['MAC', 'Mac Address'], 5) || '').trim();
+                let macStr = String(getVal(row, ['MAC', 'Mac Address'], 5) || '').trim().toUpperCase();
                 let hasValidMac = isValidRegionalMac(macStr);
 
                 let isCleaningJd = jd.includes('clean');
                 let isRunJd = jd === 'run' || jd === 'terminal' || jd.includes('terminal');
-                let isTestJd = jd.includes('speed test') || jd.includes('speed') || jd.includes('dbm') || jd.includes('lan port') || jd.includes('lan') || jd.includes('qc') || jd.includes('test');
+                let isTestJd = jd.includes('speed test') || jd.includes('speed') || jd.includes('dbm') || jd.includes('lan port') || jd.includes('lan') || jd.includes('qc test') || jd === 'test';
 
                 let rawArr = row['_rawArray'] || [];
                 let deviceNameText = String(
@@ -1991,6 +1995,8 @@
                     : (rowMatchesQcRegion(row, 'HGAO') ? 'HGAO'
                     : (rowMatchesQcRegion(row, 'MDY') ? 'MDY' : null));
 
+                let deviceIdentity = hasValidMac ? macStr : `ROW_${rowIdx}`;
+
                 if (rowMatchesQcRegion(row, activeQcTestRegion)) {
                     if (isQcInboundRow) {
                         let inboundUnit = (!isNaN(qtyRaw) && qtyRaw > 0) ? qtyRaw : 1;
@@ -1998,14 +2004,18 @@
                     }
 
                     if (isTestJd) {
-                        let testQty = (!isNaN(qtyRaw) && qtyRaw > 0) ? qtyRaw : 1;
                         testDatesSet.add(dt);
-                        if (!testByDate[dt]) {
-                            testByDate[dt] = { total: 0, fail: 0 };
-                        }
-                        testByDate[dt].total += testQty;
-                        if (isQcColKRma(row)) {
-                            testByDate[dt].fail += testQty;
+                        let dedupKey = `${dt}__${activeQcTestRegion}__${deviceIdentity}`;
+                        if (!seenTestKeys.has(dedupKey)) {
+                            seenTestKeys.add(dedupKey);
+                            let testQty = hasValidMac ? 1 : ((!isNaN(qtyRaw) && qtyRaw > 0) ? qtyRaw : 1);
+                            if (!testByDate[dt]) {
+                                testByDate[dt] = { total: 0, fail: 0 };
+                            }
+                            testByDate[dt].total += testQty;
+                            if (isQcColKRma(row)) {
+                                testByDate[dt].fail += testQty;
+                            }
                         }
                     }
                 }
@@ -2018,18 +2028,23 @@
                     }
 
                     if (isTestJd) {
-                        let testQty = (!isNaN(qtyRaw) && qtyRaw > 0) ? qtyRaw : 1;
-                        let isFail = isQcColKRma(row);
-                        if (!regionTestByDate[dt]) {
-                            regionTestByDate[dt] = {
-                                ENUO: { total: 0, pass: 0, fail: 0 },
-                                HGAO: { total: 0, pass: 0, fail: 0 },
-                                MDY:  { total: 0, pass: 0, fail: 0 }
-                            };
+                        testDatesSet.add(dt);
+                        let regDedupKey = `${dt}__${rKey}__${deviceIdentity}`;
+                        if (!seenRegionTestKeys.has(regDedupKey)) {
+                            seenRegionTestKeys.add(regDedupKey);
+                            let testQty = hasValidMac ? 1 : ((!isNaN(qtyRaw) && qtyRaw > 0) ? qtyRaw : 1);
+                            let isFail = isQcColKRma(row);
+                            if (!regionTestByDate[dt]) {
+                                regionTestByDate[dt] = {
+                                    ENUO: { total: 0, pass: 0, fail: 0 },
+                                    HGAO: { total: 0, pass: 0, fail: 0 },
+                                    MDY:  { total: 0, pass: 0, fail: 0 }
+                                };
+                            }
+                            regionTestByDate[dt][rKey].total += testQty;
+                            if (isFail) regionTestByDate[dt][rKey].fail += testQty;
+                            else regionTestByDate[dt][rKey].pass += testQty;
                         }
-                        regionTestByDate[dt][rKey].total += testQty;
-                        if (isFail) regionTestByDate[dt][rKey].fail += testQty;
-                        else regionTestByDate[dt][rKey].pass += testQty;
                     }
                 }
             });
