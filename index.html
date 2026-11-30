@@ -812,6 +812,8 @@
                 { key: 'mac', label: 'MAC' },
                 { key: 'cover change', label: 'Cover change' },
                 { key: 'cover changed', label: 'Cover change' }
+                { key: 'injector test', label: 'Injector Test' },
+                { key: 'injector', label: 'Injector Test' }
             ];
             for (let item of group04) {
                 if (norm === item.key || norm.includes(item.key)) {
@@ -1190,7 +1192,7 @@
             let empMap = {};
             let activeTaskOrder = [
                 'Run', 'Default', 'In out', 'RMA', '12Vsoldering', 'Infra', 'Glue attach', 'Cpeupgrade',
-                'DBM', 'Accessories', 'MAC', 'Cover change', 'Battery', 'Cleaning', 'Speed Test', 'LAN'
+                'DBM', 'Accessories', 'MAC', 'Cover change', 'Injector Test', 'Battery', 'Cleaning', 'Speed Test', 'LAN'
             ];
             let discoveredTasksSet = new Set();
 
