@@ -3582,8 +3582,8 @@
                 document.querySelectorAll('.inbound-wk-btn').forEach(b => {
                     b.className = 'inbound-wk-btn px-4 py-2 text-sm font-bold rounded-xl bg-white text-slate-800 hover:bg-slate-100 border border-slate-300';
                 });
-                btn.className = weekKey === 'week-comparison' 
-                    ? 'inbound-wk-btn px-4 py-2 text-sm font-black rounded-xl bg-slate-900 text-white shadow' 
+                btn.className = weekKey === 'week-comparison'
+                    ? 'inbound-wk-btn px-4 py-2 text-sm font-black rounded-xl bg-slate-900 text-white shadow'
                     : (weekKey === 'all-region'
                         ? 'inbound-wk-btn px-4 py-2 text-sm font-black rounded-xl bg-indigo-600 text-white shadow'
                         : 'inbound-wk-btn px-4 py-2 text-sm font-bold rounded-xl bg-blue-600 text-white shadow');
@@ -3592,164 +3592,12 @@
             let container = document.getElementById('inbound-dynamic-container');
             let stickyKpiContainer = document.getElementById('inbound-sticky-kpi-container');
 
-            if (weekKey === 'all-region') {
-                let weekKeys = ["Week 1 (1 - 7)", "Week 2 (8 - 14)", "Week 3 (15 - 21)", "Week 4 (22 - End)"];
-                let allMonthRows = [];
-                let allCpeSet = new Set();
-                let regDeviceMap = {};
-                let cpeGrandTotals = {};
-                let regGrandTotals = {};
-                let monthTotalQty = 0;
-
-                VALID_REGIONS.forEach(reg => {
-                    regDeviceMap[reg] = {};
-                    regGrandTotals[reg] = 0;
-                });
-
-                weekKeys.forEach(wk => {
-                    let wData = inboundLiveData[wk];
-                    if (wData && Array.isArray(wData.rawRows)) {
-                        wData.rawRows.forEach(r => {
-                            allMonthRows.push(r);
-                            let reg = VALID_REGIONS.includes(r.region) ? r.region : "HGAO";
-                            let dev = r.device || "FFO";
-                            let qty = r.qty || 1;
-
-                            allCpeSet.add(dev);
-                            if (!regDeviceMap[reg]) regDeviceMap[reg] = {};
-                            regDeviceMap[reg][dev] = (regDeviceMap[reg][dev] || 0) + qty;
-                            regGrandTotals[reg] = (regGrandTotals[reg] || 0) + qty;
-                            cpeGrandTotals[dev] = (cpeGrandTotals[dev] || 0) + qty;
-                            monthTotalQty += qty;
-                        });
-                    }
-                });
-
-                let sortedCpes = Array.from(allCpeSet).sort();
-
-                if (stickyKpiContainer) {
-                    stickyKpiContainer.innerHTML = `
-                        <div class="grid grid-cols-1 md:grid-cols-3 gap-3 font-bold">
-                            <div class="bg-white p-4 rounded-xl border-t-4 border-blue-600 shadow-sm">
-                                <p class="text-xs uppercase text-slate-500 font-bold">Monthly Total Inbound (${activeInboundMonth})</p>
-                                <h3 class="text-2xl font-black text-blue-900 mt-1">${monthTotalQty.toLocaleString()}</h3>
-                            </div>
-                            <div class="bg-white p-4 rounded-xl border-t-4 border-emerald-500 shadow-sm">
-                                <p class="text-xs uppercase text-slate-500 font-bold">Regions Covered</p>
-                                <h3 class="text-2xl font-black text-emerald-700 mt-1">${VALID_REGIONS.length}</h3>
-                            </div>
-                            <div class="bg-white p-4 rounded-xl border-t-4 border-purple-600 shadow-sm">
-                                <p class="text-xs uppercase text-slate-500 font-bold">Device Categories</p>
-                                <h3 class="text-2xl font-black text-purple-900 mt-1">${sortedCpes.length}</h3>
-                            </div>
-                        </div>
-                    `;
-                }
-
-                if (allMonthRows.length === 0) {
-                    container.innerHTML = `
-                        <div class='bg-white p-12 rounded-2xl text-center border border-slate-200 shadow-sm space-y-3'>
-                            <h3 class='text-lg font-black text-slate-800'>No Daily Inbound Data for ${activeInboundMonth}</h3>
-                        </div>
-                    `;
-                    return;
-                }
-
-                let cpeBreakdownBarsHtml = "";
-                let maxCpeVal = Math.max(...Object.values(cpeGrandTotals), 100);
-                sortedCpes.forEach(cpe => {
-                    let tot = cpeGrandTotals[cpe] || 0;
-                    let pct = Math.min(100, Math.round((tot / maxCpeVal) * 100));
-                    let perRegParts = VALID_REGIONS.map(reg => {
-                        let rVal = (regDeviceMap[reg] && regDeviceMap[reg][cpe]) ? regDeviceMap[reg][cpe] : 0;
-                        return `<span class="text-slate-600">${reg}: <strong class="text-slate-900">${rVal.toLocaleString()}</strong></span>`;
-                    }).join(' • ');
-
-                    cpeBreakdownBarsHtml += `
-                        <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
-                            <div class="flex justify-between items-center text-xs font-black text-slate-900">
-                                <span class="px-2.5 py-0.5 rounded bg-blue-100 text-blue-900">${cpe}</span>
-                                <span>${tot.toLocaleString()} units</span>
-                            </div>
-                            <div class="w-full bg-slate-200 rounded-full h-2.5 overflow-hidden">
-                                <div class="bg-blue-600 h-2.5 rounded-full" style="width: ${pct}%;"></div>
-                            </div>
-                            <div class="flex flex-wrap gap-3 text-[11px] font-bold pt-0.5">${perRegParts}</div>
-                        </div>
-                    `;
-                });
-
-                let matrixRowsHtml = "";
-                VALID_REGIONS.forEach(reg => {
-                    let badgeColor = reg === "ENUO" ? "bg-blue-600" : (reg === "HGAO" ? "bg-amber-500" : "bg-emerald-600");
-                    let regTot = regGrandTotals[reg] || 0;
-                    let devCellsHtml = sortedCpes.map(cpe => {
-                        let val = (regDeviceMap[reg] && regDeviceMap[reg][cpe]) ? regDeviceMap[reg][cpe] : 0;
-                        return `<td class="p-3 text-center font-black border border-slate-200 ${val > 0 ? 'text-slate-900' : 'text-slate-400'}">${val > 0 ? val.toLocaleString() : '-'}</td>`;
-                    }).join('');
-
-                    matrixRowsHtml += `
-                        <tr class="hover:bg-slate-50 border-b border-slate-200">
-                            <td class="p-3 text-center border border-slate-200 bg-slate-50/50">
-                                <span class="px-3 py-1.5 rounded-lg text-xs font-black text-white ${badgeColor}">${reg}</span>
-                            </td>
-                            ${devCellsHtml}
-                            <td class="p-3 text-center font-black text-slate-950 bg-slate-100 border border-slate-200">${regTot.toLocaleString()}</td>
-                        </tr>
-                    `;
-                });
-
-                let footerDevCellsHtml = sortedCpes.map(cpe => {
-                    let tot = cpeGrandTotals[cpe] || 0;
-                    return `<td class="p-3.5 text-center font-black text-emerald-400 border border-slate-700">${tot > 0 ? tot.toLocaleString() : '-'}</td>`;
-                }).join('');
-
-                container.innerHTML = `
-                    <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm font-bold space-y-6">
-                        <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center border-b border-slate-100 pb-4 gap-2">
-                            <div>
-                                <h3 class="text-lg font-black text-slate-950">All Region Monthly Device Categories Breakdown (${activeInboundMonth})</h3>
-                                <p class="text-xs text-slate-500 font-bold">Monthly inbound quantities by Region &amp; Device Category from Daily Inbound sheet.</p>
-                            </div>
-                        </div>
-
-                        <div class="overflow-x-auto rounded-xl border border-slate-300 shadow-sm">
-                            <table class="w-full text-left border-collapse border border-slate-300 text-sm">
-                                <thead class="bg-slate-800 text-white uppercase text-xs font-black">
-                                    <tr>
-                                        <th class="p-3 text-center border border-slate-600">REGION</th>
-                                        ${sortedCpes.map(cpe => `<th class="p-3 text-center border border-slate-600">${cpe}</th>`).join('')}
-                                        <th class="p-3 text-center bg-slate-900 border border-slate-600">MONTHLY TOTAL</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    ${matrixRowsHtml}
-                                    <tr class="bg-slate-900 text-white font-black text-sm">
-                                        <td class="p-3.5 text-right uppercase tracking-wider border border-slate-700">DEVICE TOTAL</td>
-                                        ${footerDevCellsHtml}
-                                        <td class="p-3.5 text-center text-emerald-400 border border-slate-700">${monthTotalQty.toLocaleString()}</td>
-                                    </tr>
-                                </tbody>
-                            </table>
-                        </div>
-
-                        <div class="space-y-3 pt-2">
-                            <h4 class="text-xs font-black uppercase text-slate-900 tracking-wider">DEVICE CATEGORIES MONTHLY SUMMARY (${activeInboundMonth})</h4>
-                            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                ${cpeBreakdownBarsHtml}
-                            </div>
-                        </div>
-                    </div>
-                `;
-                return;
-            }
-
             if (weekKey === 'week-comparison') {
                 if (stickyKpiContainer) stickyKpiContainer.innerHTML = '';
                 let allCpeTotals = {};
                 let allRegionalTotals = { "ENUO": 0, "HGAO": 0, "MYFO": 0 };
                 let weekKeys = ["Week 1 (1 - 7)", "Week 2 (8 - 14)", "Week 3 (15 - 21)", "Week 4 (22 - End)"];
-                let regWeeksData = { "ENUO": [0,0,0,0], "HGAO": [0,0,0,0], "MYFO": [0,0,0,0] };
+                let regWeeksData = { "ENUO": [0, 0, 0, 0], "HGAO": [0, 0, 0, 0], "MYFO": [0, 0, 0, 0] };
 
                 weekKeys.forEach((wk, wkIdx) => {
                     let wData = inboundLiveData[wk];
@@ -3813,7 +3661,6 @@
                     let badgeColor = reg === "ENUO" ? "bg-blue-600" : (reg === "HGAO" ? "bg-amber-500" : "bg-emerald-600");
                     tableHtml += `<tr class="hover:bg-slate-50 border-b border-slate-200">`;
                     tableHtml += `<td class="p-3 text-center border border-slate-200"><span class="px-3 py-1.5 rounded-lg text-xs font-black text-white ${badgeColor}">${reg}</span></td>`;
-                    
                     wkVals.forEach((val, i) => {
                         grandTotalsByWeek[i] += val;
                         tableHtml += `<td class="p-3 text-center font-black border border-slate-200 ${val ? 'text-slate-900' : 'text-slate-400'}">${val ? val.toLocaleString() : '-'}</td>`;
@@ -3850,20 +3697,20 @@
                                     <thead class="bg-slate-800 text-white uppercase text-xs font-black">
                                         <tr>
                                             <th class="p-3 text-center border border-slate-600">REGION</th>
-                                            <th class="p-3 text-center border border-slate-600">WEEK 1 (1-7)</th>
-                                            <th class="p-3 text-center border border-slate-600">WEEK 2 (8-14)</th>
-                                            <th class="p-3 text-center border border-slate-600">WEEK 3 (15-21)</th>
-                                            <th class="p-3 text-center border border-slate-600">WEEK 4 (22-END)</th>
+                                            <th class="p-3 text-center border border-slate-600">WEEK 1 (1 - 7)</th>
+                                            <th class="p-3 text-center border border-slate-600">WEEK 2 (8 - 14)</th>
+                                            <th class="p-3 text-center border border-slate-600">WEEK 3 (15 - 21)</th>
+                                            <th class="p-3 text-center border border-slate-600">WEEK 4 (22 - END)</th>
                                         </tr>
                                     </thead>
                                     <tbody>
                                         ${tableHtml}
                                         <tr class="bg-slate-900 text-white font-black text-sm">
-                                            <td class="p-3.5 text-right uppercase tracking-wider border border-slate-700">GRAND TOTAL</td>
-                                            <td class="p-3.5 text-center text-emerald-400 border border-slate-700">${grandTotalsByWeek[0].toLocaleString()}</td>
-                                            <td class="p-3.5 text-center text-emerald-400 border border-slate-700">${grandTotalsByWeek[1].toLocaleString()}</td>
-                                            <td class="p-3.5 text-center text-emerald-400 border border-slate-700">${grandTotalsByWeek[2].toLocaleString()}</td>
-                                            <td class="p-3.5 text-center text-emerald-400 border border-slate-700">${grandTotalsByWeek[3].toLocaleString()}</td>
+                                            <td class="p-3.5 text-right uppercase tracking-wider border border-slate-700">OVERALL TOTAL</td>
+                                            <td class="p-3.5 text-center text-emerald-400 border border-slate-700">${grandTotalsByWeek[0] ? grandTotalsByWeek[0].toLocaleString() : '-'}</td>
+                                            <td class="p-3.5 text-center text-emerald-400 border border-slate-700">${grandTotalsByWeek[1] ? grandTotalsByWeek[1].toLocaleString() : '-'}</td>
+                                            <td class="p-3.5 text-center text-emerald-400 border border-slate-700">${grandTotalsByWeek[2] ? grandTotalsByWeek[2].toLocaleString() : '-'}</td>
+                                            <td class="p-3.5 text-center text-emerald-400 border border-slate-700">${grandTotalsByWeek[3] ? grandTotalsByWeek[3].toLocaleString() : '-'}</td>
                                         </tr>
                                     </tbody>
                                 </table>
@@ -3871,242 +3718,352 @@
                         </div>
                     </div>
                 `;
-                renderRegionalCharts(allRegionalTotals, regWeeksData);
+                renderRegionalMultiBarChart(regWeeksData);
                 return;
             }
 
-            let wkObj = inboundLiveData[weekKey];
-            let weekAllRows = (wkObj && Array.isArray(wkObj.rawRows)) ? wkObj.rawRows : [];
-
-            availableInboundReportDates = Array.from(new Set(weekAllRows.map(r => r.date))).sort();
-            selectedInboundReportDates = selectedInboundReportDates.filter(d => availableInboundReportDates.includes(d));
-            if (pendingDateSelections.inbound === null) {
-                renderDateCheckboxList('inbound', availableInboundReportDates, selectedInboundReportDates, 'All Dates');
+            // Collect raw rows for either All Region (entire month) or selected Week
+            let baseRows = [];
+            if (weekKey === 'all-region') {
+                ["Week 1 (1 - 7)", "Week 2 (8 - 14)", "Week 3 (15 - 21)", "Week 4 (22 - End)"].forEach(wk => {
+                    let wData = inboundLiveData[wk];
+                    if (wData && Array.isArray(wData.rawRows)) {
+                        baseRows.push(...wData.rawRows);
+                    }
+                });
+            } else {
+                let wkData = inboundLiveData[weekKey];
+                if (wkData && Array.isArray(wkData.rawRows)) {
+                    baseRows = [...wkData.rawRows];
+                }
             }
 
-            let reportRows = weekAllRows.filter(r => {
-                if (activeInboundReportRegion !== 'All Region' && r.region !== activeInboundReportRegion) return false;
-                if (selectedInboundReportDates.length > 0 && !selectedInboundReportDates.includes(r.date)) return false;
-                return true;
-            });
-
-            if (weekAllRows.length === 0) {
+            if (baseRows.length === 0) {
                 if (stickyKpiContainer) stickyKpiContainer.innerHTML = '';
-                container.innerHTML = `
-                    <div class='bg-white p-12 rounded-2xl text-center border border-slate-200 shadow-sm space-y-3'>
-                        <h3 class='text-lg font-black text-slate-800'>No Daily Inbound Data for ${weekKey} (${activeInboundMonth})</h3>
-                        <p class='text-sm text-slate-500 font-bold'>Please check the Inbound KPI Google Sheet for records in ${weekKey}.</p>
-                    </div>
-                `;
+                let periodTitle = weekKey === 'all-region' ? activeInboundMonth : `${weekKey} (${activeInboundMonth})`;
+                container.innerHTML = `<div class='bg-white p-12 rounded-2xl text-center border border-slate-200 shadow-sm space-y-3'><h3 class='text-lg font-black text-slate-800'>No Daily Inbound Data for ${periodTitle}</h3></div>`;
                 return;
             }
 
-            let regTotalsMap = {};
-            let cpeTotalsMap = {};
-            let activeRegSet = new Set();
+            // Master CPE list across the selected period so table columns stay aligned
+            let allPeriodCpesSet = new Set();
+            baseRows.forEach(r => allPeriodCpesSet.add(r.device || 'FFO'));
+            let sortedAllCpes = Array.from(allPeriodCpesSet).sort();
+
+            // Populate available dates based on region filter
+            let uniqueDatesSet = new Set();
+            baseRows.forEach(r => {
+                if (activeInboundReportRegion === 'All Region' || r.region === activeInboundReportRegion) {
+                    uniqueDatesSet.add(r.date);
+                }
+            });
+            availableInboundReportDates = Array.from(uniqueDatesSet).sort();
+            selectedInboundReportDates = selectedInboundReportDates.filter(d => availableInboundReportDates.includes(d));
+
+            // Apply Region & Date filters
+            let filteredRows = baseRows;
+            if (activeInboundReportRegion !== 'All Region') {
+                filteredRows = filteredRows.filter(r => r.region === activeInboundReportRegion);
+            }
+            if (selectedInboundReportDates.length > 0) {
+                filteredRows = filteredRows.filter(r => selectedInboundReportDates.includes(r.date));
+            }
+
+            // Aggregate metrics from filtered rows
+            let totalInboundQty = 0;
+            let activeRegionsSet = new Set();
             let activeCpeSet = new Set();
-            let totalQty = 0;
-            let dayRegDeviceMap = {};
-            let allDatesSet = new Set();
-            let allDevsSet = new Set();
+            let regQtyMap = { "ENUO": 0, "HGAO": 0, "MYFO": 0 };
+            let cpeQtyMap = {};
+            sortedAllCpes.forEach(cpe => cpeQtyMap[cpe] = 0);
 
-            reportRows.forEach(r => {
-                let reg = r.region || 'HGAO';
-                let dt = r.date;
-                let dev = r.device || 'FFO';
-                let q = r.qty || 1;
+            // Region -> Date -> { total, cpes }
+            let regionDateMap = { "ENUO": {}, "HGAO": {}, "MYFO": {} };
 
-                totalQty += q;
-                activeRegSet.add(reg);
+            filteredRows.forEach(r => {
+                let reg = VALID_REGIONS.includes(r.region) ? r.region : "HGAO";
+                let dev = r.device || "FFO";
+                let qty = r.qty || 1;
+
+                totalInboundQty += qty;
+                activeRegionsSet.add(reg);
                 activeCpeSet.add(dev);
-                regTotalsMap[reg] = (regTotalsMap[reg] || 0) + q;
-                cpeTotalsMap[dev] = (cpeTotalsMap[dev] || 0) + q;
+                regQtyMap[reg] = (regQtyMap[reg] || 0) + qty;
+                cpeQtyMap[dev] = (cpeQtyMap[dev] || 0) + qty;
 
-                allDatesSet.add(dt);
-                allDevsSet.add(dev);
-
-                if (!dayRegDeviceMap[dt]) dayRegDeviceMap[dt] = {};
-                if (!dayRegDeviceMap[dt][reg]) dayRegDeviceMap[dt][reg] = {};
-                dayRegDeviceMap[dt][reg][dev] = (dayRegDeviceMap[dt][reg][dev] || 0) + q;
+                if (!regionDateMap[reg][r.date]) {
+                    regionDateMap[reg][r.date] = { total: 0, cpes: {} };
+                }
+                regionDateMap[reg][r.date].total += qty;
+                regionDateMap[reg][r.date].cpes[dev] = (regionDateMap[reg][r.date].cpes[dev] || 0) + qty;
             });
 
-            let reportRegions = activeInboundReportRegion === 'All Region'
-                ? VALID_REGIONS
-                : [activeInboundReportRegion];
+            let periodLabel = weekKey === 'all-region'
+                ? `${activeInboundMonth.toUpperCase()}`
+                : `${activeInboundMonth.toUpperCase()} - ${weekKey.toUpperCase()}`;
+            let breakdownHeading = weekKey === 'all-region'
+                ? `Inbound Quantity Breakdown by Device & Region (${activeInboundMonth})`
+                : `Inbound Quantity Breakdown by Device & Region (${activeInboundMonth} - ${weekKey})`;
 
+            // Top 3 KPI Summary Cards (whole integers)
             if (stickyKpiContainer) {
                 stickyKpiContainer.innerHTML = `
                     <div class="grid grid-cols-1 md:grid-cols-3 gap-3 font-bold">
                         <div class="bg-white p-4 rounded-xl border-t-4 border-blue-600 shadow-sm">
-                            <p class="text-xs uppercase text-slate-500 font-bold">Total Inbound (${weekKey})</p>
-                            <h3 class="text-2xl font-black text-blue-900 mt-1">${totalQty.toLocaleString()}</h3>
+                            <p class="text-xs uppercase text-slate-500 font-bold">TOTAL INBOUND QUANTITY (${periodLabel})</p>
+                            <h3 class="text-2xl font-black text-blue-900 mt-1">${Math.round(totalInboundQty).toLocaleString()}</h3>
                         </div>
                         <div class="bg-white p-4 rounded-xl border-t-4 border-emerald-500 shadow-sm">
-                            <p class="text-xs uppercase text-slate-500 font-bold">Active Regions</p>
-                            <h3 class="text-2xl font-black text-emerald-700 mt-1">${activeRegSet.size}</h3>
+                            <p class="text-xs uppercase text-slate-500 font-bold">ACTIVE REGIONS</p>
+                            <h3 class="text-2xl font-black text-emerald-700 mt-1">${activeRegionsSet.size}</h3>
                         </div>
                         <div class="bg-white p-4 rounded-xl border-t-4 border-purple-600 shadow-sm">
-                            <p class="text-xs uppercase text-slate-500 font-bold">CPE Categories</p>
+                            <p class="text-xs uppercase text-slate-500 font-bold">DEVICE CATEGORIES</p>
                             <h3 class="text-2xl font-black text-purple-900 mt-1">${activeCpeSet.size}</h3>
                         </div>
                     </div>
                 `;
             }
 
-            let sortedDates = Array.from(allDatesSet).sort();
-            let sortedDevs = Array.from(allDevsSet).sort();
-
-            let headerRow1 = `<tr><th rowspan="2" class="p-3 border border-slate-600 bg-slate-800 text-center align-middle">Date</th>`;
-            reportRegions.forEach(reg => {
-                let colSpan = sortedDevs.length + 3;
-                let hColor = reg === 'ENUO' ? 'bg-blue-700' : (reg === 'HGAO' ? 'bg-amber-600' : 'bg-emerald-700');
-                headerRow1 += `<th colspan="${colSpan}" class="p-2 border border-slate-600 ${hColor} text-center">${reg}</th>`;
-            });
-            headerRow1 += `<th rowspan="2" class="p-3 border border-slate-600 bg-slate-900 text-center align-middle">Total Inbound</th></tr>`;
-
-            let headerRow2 = `<tr>`;
-            reportRegions.forEach(reg => {
-                sortedDevs.forEach(dev => {
-                    headerRow2 += `<th class="p-2 border border-slate-600 bg-slate-700 text-center text-[11px]">${dev}</th>`;
-                });
-                headerRow2 += `<th class="p-2 border border-slate-600 bg-slate-700 text-center text-[11px]">HC</th>`;
-                headerRow2 += `<th class="p-2 border border-slate-600 bg-slate-700 text-center text-[11px]">KPI</th>`;
-                headerRow2 += `<th class="p-2 border border-slate-600 bg-slate-800 text-center text-[11px]">Total</th>`;
-            });
-            headerRow2 += `</tr>`;
-
-            let regDevColTotals = {};
-            let regHcTotals = {};
-            let regInboundTotals = {};
-            let grandInboundSum = 0;
-
-            reportRegions.forEach(reg => {
-                regDevColTotals[reg] = {};
-                sortedDevs.forEach(dev => regDevColTotals[reg][dev] = 0);
-                regHcTotals[reg] = 0;
-                regInboundTotals[reg] = 0;
-            });
-
-            let matrixRowsHtml = "";
-            if (sortedDates.length === 0) {
-                let totalCols = 1 + reportRegions.length * (sortedDevs.length + 3) + 1;
-                matrixRowsHtml = `<tr><td colspan="${totalCols}" class="p-8 text-center text-slate-400">No inbound records found for ${activeInboundReportRegion} in ${weekKey}.</td></tr>`;
-            } else {
-                sortedDates.forEach(dt => {
-                    let rowHtml = `<tr class="hover:bg-slate-50 border-b border-slate-200 text-xs font-bold text-slate-800">`;
-                    rowHtml += `<td class="p-2.5 border border-slate-200 text-center font-black text-slate-900 bg-slate-50/60">${dt}</td>`;
-
-                    let dayGrandTotal = 0;
-
-                    reportRegions.forEach(reg => {
-                        let regDayTotal = 0;
-                        sortedDevs.forEach(dev => {
-                            let val = (dayRegDeviceMap[dt] && dayRegDeviceMap[dt][reg] && dayRegDeviceMap[dt][reg][dev]) ? dayRegDeviceMap[dt][reg][dev] : 0;
-                            regDayTotal += val;
-                            regDevColTotals[reg][dev] += val;
-                            rowHtml += `<td class="p-2.5 border border-slate-200 text-center ${val > 0 ? 'font-black text-slate-900' : 'text-slate-400'}">${val > 0 ? val : '-'}</td>`;
-                        });
-
-                        let hcKey = `inbound_${reg}_${dt}`;
-                        let hcVal = inboundDailyHcInputs[hcKey] !== undefined ? inboundDailyHcInputs[hcKey] : 0;
-                        regHcTotals[reg] += hcVal;
-                        regInboundTotals[reg] += regDayTotal;
-                        dayGrandTotal += regDayTotal;
-
-                        let kpiVal = hcVal > 0 ? Math.round(regDayTotal / hcVal) : 0;
-
-                        let hcOptsHtml = "";
-                        for (let i = 0; i <= 5; i += 0.5) {
-                            hcOptsHtml += `<option value="${i}" ${Math.abs(i - hcVal) < 0.001 ? 'selected' : ''}>${i}</option>`;
-                        }
-
-                        rowHtml += `
-                            <td class="p-1.5 border border-slate-200 text-center bg-amber-50/30">
-                                <select onchange="handleInboundDailyHcChange('${reg}', '${dt}', this.value)" class="w-16 p-1 text-center font-extrabold rounded border border-slate-300 bg-white text-slate-900 cursor-pointer focus:ring-2 focus:ring-blue-500 text-xs">
-                                    ${hcOptsHtml}
-                                </select>
-                            </td>
-                            <td class="p-2.5 border border-slate-200 text-center font-black text-blue-700 bg-blue-50/30">${kpiVal}</td>
-                            <td class="p-2.5 border border-slate-200 text-center font-black text-slate-950 bg-slate-100/70">${regDayTotal}</td>
-                        `;
-                    });
-
-                    grandInboundSum += dayGrandTotal;
-                    rowHtml += `<td class="p-2.5 border border-slate-200 text-center font-black text-emerald-700 bg-emerald-50/40">${dayGrandTotal}</td>`;
-                    rowHtml += `</tr>`;
-                    matrixRowsHtml += rowHtml;
-                });
-            }
-
-            let footerRowHtml = `<tr class="bg-slate-200 font-black text-slate-900 text-xs border-t-2 border-slate-400">`;
-            footerRowHtml += `<td class="p-3 border border-slate-300 text-right uppercase">TOTAL</td>`;
-            reportRegions.forEach(reg => {
-                sortedDevs.forEach(dev => {
-                    footerRowHtml += `<td class="p-3 border border-slate-300 text-center text-slate-900">${regDevColTotals[reg][dev]}</td>`;
-                });
-                let totHc = regHcTotals[reg];
-                let totInb = regInboundTotals[reg];
-                let totKpi = totHc > 0 ? Math.round(totInb / totHc) : 0;
-                footerRowHtml += `
-                    <td class="p-3 border border-slate-300 text-center text-amber-950 bg-amber-100/70">${totHc}</td>
-                    <td class="p-3 border border-slate-300 text-center text-blue-800 bg-blue-100/70">${totKpi}</td>
-                    <td class="p-3 border border-slate-300 text-center text-slate-950 bg-slate-300/70">${totInb}</td>
-                `;
-            });
-            footerRowHtml += `<td class="p-3 border border-slate-300 text-center text-emerald-800 bg-emerald-100">${grandInboundSum}</td>`;
-            footerRowHtml += `</tr>`;
-
-            let regionFilterBarHtml = `
-                <div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100">
-                    <div class="flex flex-wrap items-center gap-2">
-                        <span class="text-xs font-black uppercase text-slate-500">Region Filter:</span>
-                        ${['All Region', ...VALID_REGIONS].map(rName => {
-                            let isAct = activeInboundReportRegion === rName;
-                            let cls = isAct
-                                ? 'px-3 py-1.5 text-xs font-black rounded-xl bg-blue-600 text-white shadow cursor-pointer'
-                                : 'px-3 py-1.5 text-xs font-bold rounded-xl bg-white text-slate-800 hover:bg-slate-100 border border-slate-300 cursor-pointer';
-                            return `<button type="button" onclick="switchInboundReportRegion('${rName}')" class="${cls}">${rName}</button>`;
-                        }).join('')}
+            // Left Card: Regional Distribution list below Doughnut chart
+            let regColors = { "ENUO": "#2563eb", "HGAO": "#f59e0b", "MYFO": "#10b981" };
+            let regDistBarsHtml = VALID_REGIONS.map(reg => {
+                let qty = regQtyMap[reg] || 0;
+                let pct = totalInboundQty > 0 ? Math.round((qty / totalInboundQty) * 100) : 0;
+                let hex = regColors[reg];
+                return `
+                    <div class="space-y-1">
+                        <div class="flex justify-between items-center text-xs font-black text-slate-900">
+                            <span class="flex items-center gap-1.5">
+                                <span class="w-2.5 h-2.5 rounded-full inline-block" style="background-color: ${hex};"></span>
+                                ${reg} Total
+                            </span>
+                            <span>${Math.round(qty).toLocaleString()} (${pct}%)</span>
+                        </div>
+                        <div class="w-full bg-slate-200 rounded-full h-2 overflow-hidden">
+                            <div class="h-2 rounded-full" style="width: ${pct}%; background-color: ${hex};"></div>
+                        </div>
                     </div>
+                `;
+            }).join('');
 
-                    <div class="relative flex items-center gap-1.5" id="inbound-date-picker-wrapper">
-                        <button type="button" onclick="toggleDateDropdown('inbound-date-dropdown', event)" id="inbound-date-btn" class="px-3 py-1.5 text-xs font-extrabold rounded-xl bg-slate-50 text-slate-900 border border-slate-300 hover:bg-slate-100 cursor-pointer flex items-center gap-1.5">
-                            <span id="inbound-date-label">All Dates</span>
-                            <span class="text-[10px]">▼</span>
-                        </button>
-                        <button type="button" onclick="clearDateFilter('inbound')" class="px-2.5 py-1.5 text-xs font-extrabold rounded-xl bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100 cursor-pointer transition">Clear Filters</button>
-                        <div id="inbound-date-dropdown" class="hidden absolute right-0 top-full mt-1.5 w-64 bg-white rounded-xl shadow-xl border border-slate-200 z-50 p-2 space-y-1.5">
-                            <div class="flex justify-between items-center px-2 py-1 border-b border-slate-100 text-[11px] font-black">
-                                <button type="button" onclick="selectAllDates('inbound', true)" class="text-blue-600 hover:underline cursor-pointer">Select All</button>
-                                <button type="button" onclick="clearDateFilter('inbound')" class="text-rose-600 hover:underline cursor-pointer">Clear Filters</button>
-                            </div>
-                            <div id="inbound-date-options" class="max-h-56 overflow-y-auto space-y-0.5 px-1"></div>
-                            <div class="flex justify-end pt-1.5 px-1 border-t border-slate-100">
-                                <button type="button" onclick="confirmDateFilter('inbound')" class="px-3 py-1 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-black cursor-pointer shadow-2xs transition">OK</button>
-                            </div>
+            // Right Card: CPE-Type Volume Breakdown bars
+            let maxCpe = Math.max(...Object.values(cpeQtyMap), 1);
+            let cpeBarsHtml = sortedAllCpes.map(cpe => {
+                let qty = cpeQtyMap[cpe] || 0;
+                let pct = Math.min(100, Math.round((qty / maxCpe) * 100));
+                return `
+                    <div class="mb-2.5">
+                        <div class="flex justify-between text-xs font-black text-slate-900 mb-1">
+                            <span>${cpe}</span>
+                            <span>${Math.round(qty).toLocaleString()} units</span>
+                        </div>
+                        <div class="w-full bg-slate-200 rounded-full h-2 overflow-hidden">
+                            <div class="bg-blue-600 h-2 rounded-full" style="width: ${pct}%;"></div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            // Table Header Filter Controls (All Region | ENUO | HGAO | MYFO | All Dates ▼ | Clear Filters)
+            let regButtonsHtml = `<button type="button" onclick="switchInboundReportRegion('All Region', this)" class="inbound-reg-btn px-3 py-1.5 text-xs font-black rounded-lg ${activeInboundReportRegion === 'All Region' ? 'bg-blue-600 text-white shadow' : 'bg-white text-slate-800 hover:bg-slate-100 border border-slate-300'} transition">All Region</button>`;
+            VALID_REGIONS.forEach(reg => {
+                let isActive = activeInboundReportRegion === reg;
+                regButtonsHtml += `<button type="button" onclick="switchInboundReportRegion('${reg}', this)" class="inbound-reg-btn px-3 py-1.5 text-xs font-black rounded-lg ${isActive ? 'bg-blue-600 text-white shadow' : 'bg-white text-slate-800 hover:bg-slate-100 border border-slate-300'} transition">${reg}</button>`;
+            });
+
+            let datePickerHtml = `
+                <div class="relative flex items-center gap-1.5" id="inbound-date-picker-wrapper">
+                    <button type="button" onclick="toggleDateDropdown('inbound-date-dropdown', event)" id="inbound-date-btn" class="px-3 py-1.5 text-xs font-extrabold rounded-lg bg-white text-slate-900 border border-slate-300 hover:bg-slate-100 cursor-pointer flex items-center gap-1.5">
+                        <span id="inbound-date-label">All Dates</span>
+                        <span class="text-[10px]">▼</span>
+                    </button>
+                    <button type="button" onclick="clearDateFilter('inbound')" class="px-2.5 py-1.5 text-xs font-extrabold rounded-lg bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100 cursor-pointer transition">Clear Filters</button>
+                    <div id="inbound-date-dropdown" class="hidden absolute right-0 top-full mt-1.5 w-64 bg-white rounded-xl shadow-xl border border-slate-200 z-50 p-2 space-y-1.5">
+                        <div class="flex justify-between items-center px-2 py-1 border-b border-slate-100 text-[11px] font-black">
+                            <button type="button" onclick="selectAllDates('inbound', true)" class="text-blue-600 hover:underline cursor-pointer">Select All</button>
+                            <button type="button" onclick="clearDateFilter('inbound')" class="text-rose-600 hover:underline cursor-pointer">Clear Filters</button>
+                        </div>
+                        <div id="inbound-date-options" class="max-h-56 overflow-y-auto space-y-0.5 px-1"></div>
+                        <div class="flex justify-end pt-1.5 px-1 border-t border-slate-100">
+                            <button type="button" onclick="confirmDateFilter('inbound')" class="px-3 py-1 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-black cursor-pointer shadow-2xs transition">OK</button>
                         </div>
                     </div>
                 </div>
             `;
 
+            // Build Grouped Daily Inbound Report Table (ENUO, HGAO, MYFO blocks + Region Total + Grand Total)
+            let regListToShow = activeInboundReportRegion === 'All Region' ? VALID_REGIONS : [activeInboundReportRegion];
+            let reportBodyHtml = "";
+
+            let grandCpeTotals = {};
+            sortedAllCpes.forEach(c => grandCpeTotals[c] = 0);
+            let grandTotalQty = 0;
+            let grandTotalHc = 0;
+
+            regListToShow.forEach(reg => {
+                let datesForReg = Object.keys(regionDateMap[reg] || {}).sort();
+                if (datesForReg.length === 0) return;
+
+                let regCpeTotals = {};
+                sortedAllCpes.forEach(c => regCpeTotals[c] = 0);
+                let regTotalQty = 0;
+                let regTotalHc = 0;
+
+                let badgeColor = reg === "ENUO" ? "bg-blue-600" : (reg === "HGAO" ? "bg-amber-500" : "bg-emerald-600");
+                let totalRowBg = reg === "ENUO" ? "bg-blue-50/70" : (reg === "HGAO" ? "bg-amber-50/70" : "bg-emerald-50/70");
+
+                datesForReg.forEach((dt, idx) => {
+                    let dayObj = regionDateMap[reg][dt];
+                    regTotalQty += dayObj.total;
+                    grandTotalQty += dayObj.total;
+
+                    let hcKey = `inbound_${reg}_${dt}`;
+                    let hcVal = inboundDailyHcInputs[hcKey] !== undefined ? Number(inboundDailyHcInputs[hcKey]) : 0;
+                    regTotalHc += hcVal;
+                    grandTotalHc += hcVal;
+
+                    let oneHcKpi = hcVal > 0 ? Math.round(dayObj.total / hcVal) : 0;
+                    let meetKpiHtml = `<span class="text-slate-400">-</span>`;
+                    if (hcVal > 0) {
+                        meetKpiHtml = oneHcKpi >= 150
+                            ? `<span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 font-black text-[10px]">YES</span>`
+                            : `<span class="px-2 py-0.5 rounded bg-rose-100 text-rose-700 font-black text-[10px]">NO</span>`;
+                    }
+
+                    let optionsHtml = HC_STEP_OPTIONS.map(optVal =>
+                        `<option value="${optVal}" ${Math.abs(optVal - hcVal) < 0.001 ? 'selected' : ''}>${optVal}</option>`
+                    ).join('');
+
+                    let regionCellHtml = idx === 0
+                        ? `<td rowspan="${datesForReg.length}" class="px-2 py-2 text-center align-middle border border-slate-200 bg-white">
+                               <span class="px-2.5 py-1 rounded-md text-[11px] font-black text-white ${badgeColor}">${reg}</span>
+                           </td>`
+                        : '';
+
+                    let cpeCellsHtml = sortedAllCpes.map(cpe => {
+                        let val = dayObj.cpes[cpe] || 0;
+                        regCpeTotals[cpe] += val;
+                        grandCpeTotals[cpe] += val;
+                        return `<td class="px-1.5 py-2 text-center border border-slate-200 ${val > 0 ? 'font-black text-slate-900' : 'text-slate-400 font-normal'}">${val > 0 ? val.toLocaleString() : '-'}</td>`;
+                    }).join('');
+
+                    reportBodyHtml += `
+                        <tr class="hover:bg-slate-50 border-b border-slate-200 text-[11px] font-bold text-slate-800">
+                            ${regionCellHtml}
+                            <td class="px-2 py-2 text-center border border-slate-200 font-black text-slate-900 leading-tight">${dt}</td>
+                            ${cpeCellsHtml}
+                            <td class="px-2 py-2 text-center border border-slate-200 font-black text-slate-950 bg-slate-50">${Math.round(dayObj.total).toLocaleString()}</td>
+                            <td class="px-1.5 py-1.5 text-center border border-slate-200 bg-amber-50/40">
+                                <select onchange="handleInboundDailyHcChange('${reg}', '${dt}', this.value)" class="w-16 py-1 px-1 text-center text-[11px] font-black rounded border border-amber-400 bg-white text-slate-900 cursor-pointer focus:ring-2 focus:ring-blue-500">
+                                    ${optionsHtml}
+                                </select>
+                            </td>
+                            <td class="px-2 py-2 text-center border border-slate-200 font-black text-blue-900 bg-blue-50/30">${oneHcKpi.toLocaleString()}</td>
+                            <td class="px-2 py-2 text-center border border-slate-200 bg-emerald-50/20">${meetKpiHtml}</td>
+                        </tr>
+                    `;
+                });
+
+                // Region Subtotal Row (e.g., ENUO TOTAL, HGAO TOTAL, MYFO TOTAL)
+                let regOneHcKpi = regTotalHc > 0 ? Math.round(regTotalQty / regTotalHc) : 0;
+                let regMeetHtml = `<span class="text-slate-400">-</span>`;
+                if (regTotalHc > 0) {
+                    regMeetHtml = regOneHcKpi >= 150
+                        ? `<span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 font-black text-[10px]">YES</span>`
+                        : `<span class="px-2 py-0.5 rounded bg-rose-100 text-rose-700 font-black text-[10px]">NO</span>`;
+                }
+
+                let regTotalCpeCells = sortedAllCpes.map(cpe => {
+                    let v = regCpeTotals[cpe] || 0;
+                    return `<td class="px-1.5 py-2 text-center border border-slate-300 font-black ${v > 0 ? 'text-slate-900' : 'text-slate-400'}">${v > 0 ? v.toLocaleString() : '-'}</td>`;
+                }).join('');
+
+                reportBodyHtml += `
+                    <tr class="${totalRowBg} border-y-2 border-slate-300 text-[11px] font-black text-slate-900">
+                        <td colspan="2" class="px-2 py-2 text-center uppercase border border-slate-300">${reg} TOTAL</td>
+                        ${regTotalCpeCells}
+                        <td class="px-2 py-2 text-center border border-slate-300 text-blue-900">${Math.round(regTotalQty).toLocaleString()}</td>
+                        <td class="px-1.5 py-2 text-center border border-slate-300 text-amber-900 bg-amber-100/60">${regTotalHc}</td>
+                        <td class="px-2 py-2 text-center border border-slate-300 text-blue-900 bg-blue-100/50">${regOneHcKpi.toLocaleString()}</td>
+                        <td class="px-2 py-2 text-center border border-slate-300 bg-emerald-100/40">${regMeetHtml}</td>
+                    </tr>
+                `;
+            });
+
+            if (!reportBodyHtml) {
+                reportBodyHtml = `<tr><td colspan="${sortedAllCpes.length + 6}" class="p-6 text-center text-slate-400">No inbound records for selected filter</td></tr>`;
+            }
+
+            let grandCpeCellsHtml = sortedAllCpes.map(cpe => {
+                let v = grandCpeTotals[cpe] || 0;
+                return `<td class="px-1.5 py-2.5 text-center border border-slate-700 font-black text-white">${v > 0 ? v.toLocaleString() : '-'}</td>`;
+            }).join('');
+
+            let grandOneHcKpi = grandTotalHc > 0 ? Math.round(grandTotalQty / grandTotalHc) : 0;
+            let grandMeetHtml = `<span class="text-slate-400">-</span>`;
+            if (grandTotalHc > 0) {
+                grandMeetHtml = grandOneHcKpi >= 150
+                    ? `<span class="px-2 py-0.5 rounded bg-emerald-500 text-white font-black text-[10px]">YES</span>`
+                    : `<span class="px-2 py-0.5 rounded bg-rose-500 text-white font-black text-[10px]">NO</span>`;
+            }
+
             container.innerHTML = `
-                <div class='bg-white p-6 rounded-2xl border border-slate-200 shadow-sm font-bold space-y-5'>
-                    <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center border-b border-slate-100 pb-3 gap-2">
-                        <div>
-                            <h3 class='text-lg font-black text-slate-950'>${weekKey} Inbound Report (${activeInboundMonth})</h3>
-                            <p class='text-xs text-slate-500 font-bold'>Daily Inbound Matrix by Region, Device Type, HC &amp; KPI.</p>
+                <!-- Breakdown by Device & Region Card -->
+                <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm font-bold space-y-5">
+                    <div class="border-b border-slate-100 pb-3">
+                        <h3 class="text-base font-black text-slate-950">${breakdownHeading}</h3>
+                        <p class="text-xs text-slate-500 font-bold">Dynamic summary derived directly from Live Google Sheet columns.</p>
+                    </div>
+
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+                        <div class="p-5 rounded-xl border border-slate-200 bg-slate-50/50 space-y-4">
+                            <h4 class="text-xs font-black uppercase text-slate-900 tracking-wider">REGIONAL DISTRIBUTION (${activeInboundMonth.toUpperCase()})</h4>
+                            <div class="relative h-64"><canvas id="regionalPieChart"></canvas></div>
+                            <div class="pt-3 border-t border-slate-200 space-y-3">
+                                ${regDistBarsHtml}
+                            </div>
+                        </div>
+                        <div class="p-5 rounded-xl border border-slate-200 bg-slate-50/50 space-y-4">
+                            <h4 class="text-xs font-black uppercase text-slate-900 tracking-wider">CPE-TYPE VOLUME BREAKDOWN</h4>
+                            <div>${cpeBarsHtml}</div>
                         </div>
                     </div>
-                    ${regionFilterBarHtml}
-                    <div class="overflow-x-auto rounded-xl border border-slate-300 shadow-sm">
-                        <table class="w-full text-left border-collapse border border-slate-300 text-xs">
+                </div>
+
+                <!-- Daily Inbound Report Table Card -->
+                <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm font-bold space-y-4">
+                    <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
+                        <h3 class="text-xs font-black uppercase text-slate-900 tracking-wider">DAILY INBOUND REPORT (${activeInboundMonth.toUpperCase()})</h3>
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            ${regButtonsHtml}
+                            ${datePickerHtml}
+                        </div>
+                    </div>
+
+                    <div class="rounded-xl border border-slate-300 shadow-sm overflow-x-auto">
+                        <table class="w-full text-left border-collapse border border-slate-300 text-[11px]">
                             <thead class="bg-slate-800 text-white uppercase font-black">
-                                ${headerRow1}
-                                ${headerRow2}
+                                <tr>
+                                    <th class="px-2 py-2.5 text-center border border-slate-700">REGION</th>
+                                    <th class="px-2 py-2.5 text-center border border-slate-700">DATE</th>
+                                    ${sortedAllCpes.map(cpe => `<th class="px-1.5 py-2.5 text-center border border-slate-700">${cpe}</th>`).join('')}
+                                    <th class="px-2 py-2.5 text-center bg-slate-900 border border-slate-700">TOTAL</th>
+                                    <th class="px-2 py-2.5 text-center bg-amber-900 border border-slate-700">DAILY HC</th>
+                                    <th class="px-2 py-2.5 text-center bg-blue-950 border border-slate-700 leading-tight">1HC<br>KPI</th>
+                                    <th class="px-2 py-2.5 text-center bg-emerald-950 border border-slate-700 leading-tight">MEET<br>KPI</th>
+                                </tr>
                             </thead>
                             <tbody>
-                                ${matrixRowsHtml}
-                                ${footerRowHtml}
+                                ${reportBodyHtml}
+                                <tr class="bg-slate-900 text-white font-black text-[11px]">
+                                    <td colspan="2" class="px-2 py-2.5 text-center uppercase tracking-wider border border-slate-700 leading-tight">GRAND TOTAL<br>(${activeInboundMonth.toUpperCase()})</td>
+                                    ${grandCpeCellsHtml}
+                                    <td class="px-2 py-2.5 text-center text-emerald-400 border border-slate-700">${Math.round(grandTotalQty).toLocaleString()}</td>
+                                    <td class="px-1.5 py-2.5 text-center text-amber-300 border border-slate-700">${grandTotalHc}</td>
+                                    <td class="px-2 py-2.5 text-center text-blue-300 border border-slate-700">${grandOneHcKpi.toLocaleString()}</td>
+                                    <td class="px-2 py-2.5 text-center border border-slate-700">${grandMeetHtml}</td>
+                                </tr>
                             </tbody>
                         </table>
                     </div>
@@ -4116,38 +4073,46 @@
             if (pendingDateSelections.inbound === null) {
                 renderDateCheckboxList('inbound', availableInboundReportDates, selectedInboundReportDates, 'All Dates');
             }
+            renderRegionalPieChart(regQtyMap);
         }
 
-        function switchInboundReportRegion(regName) {
+        function switchInboundReportRegion(regName, btn) {
             activeInboundReportRegion = regName;
+            selectedInboundReportDates = [];
+            pendingDateSelections.inbound = null;
             renderInboundWeek(activeInboundWeek);
         }
 
-        function renderRegionalCharts(allRegionalTotals, regWeeksData) {
-            let ctxMulti = document.getElementById('regionalMultiBarChart');
-            if (ctxMulti) {
-                if (multiBarChartInstance) multiBarChartInstance.destroy();
-                multiBarChartInstance = new Chart(ctxMulti.getContext('2d'), {
-                    type: 'bar',
-                    data: {
-                        labels: ['Week 1 (1-7)', 'Week 2 (8-14)', 'Week 3 (15-21)', 'Week 4 (22-End)'],
-                        datasets: [
-                            { label: 'ENUO', data: regWeeksData['ENUO'], backgroundColor: '#2563eb', borderRadius: 4 },
-                            { label: 'HGAO', data: regWeeksData['HGAO'], backgroundColor: '#f59e0b', borderRadius: 4 },
-                            { label: 'MYFO', data: regWeeksData['MYFO'], backgroundColor: '#10b981', borderRadius: 4 }
-                        ]
-                    },
-                    options: {
-                        responsive: true,
-                        maintainAspectRatio: false,
-                        plugins: { legend: { position: 'bottom', labels: { font: { weight: 'bold', size: 11 }, color: '#0f172a' } } },
-                        scales: {
-                            x: { ticks: { font: { weight: 'bold' }, color: '#0f172a' } },
-                            y: { beginAtZero: true, ticks: { font: { weight: 'bold' }, color: '#0f172a' } }
+        function renderRegionalPieChart(regQtyMap) {
+            const ctx = document.getElementById('regionalPieChart');
+            if (!ctx) return;
+            if (pieChartInstance) pieChartInstance.destroy();
+            pieChartInstance = new Chart(ctx.getContext('2d'), {
+                type: 'doughnut',
+                data: {
+                    labels: VALID_REGIONS,
+                    datasets: [{
+                        data: [regQtyMap["ENUO"] || 0, regQtyMap["HGAO"] || 0, regQtyMap["MYFO"] || 0],
+                        backgroundColor: ['#2563eb', '#f59e0b', '#10b981'],
+                        borderWidth: 2,
+                        borderColor: '#ffffff'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    cutout: '55%',
+                    plugins: {
+                        legend: {
+                            position: 'right',
+                            labels: {
+                                font: { weight: 'bold', size: 11 },
+                                boxWidth: 18
+                            }
                         }
                     }
-                });
-            }
+                }
+            });
         }
 
         function normalizeOnuStatus(val) {
