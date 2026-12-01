@@ -105,7 +105,8 @@
                     <div class="flex flex-wrap items-center gap-2">
                         <select id="inbound-month-select" onchange="switchInboundMonth(this.value)" class="px-3 py-2 text-xs font-extrabold rounded-xl bg-slate-50 text-slate-900 border border-slate-300 cursor-pointer">
                             <option value="Oct'26">Oct'26</option>
-                            <option value="Nov'26" selected>Nov'26</option>
+                            <option value="Nov'26">Nov'26</option>
+                            <option value="Dec'26" selected>Dec'26</option>
                         </select>
                         <button type="button" onclick="renderInboundWeek('Week 1 (1 - 7)', this)" class="inbound-wk-btn px-4 py-2 text-sm font-bold rounded-xl bg-blue-600 text-white shadow">Week 1 (1 - 7)</button>
                         <button type="button" onclick="renderInboundWeek('Week 2 (8 - 14)', this)" class="inbound-wk-btn px-4 py-2 text-sm font-bold rounded-xl bg-white text-slate-800 hover:bg-slate-100 border border-slate-300">Week 2 (8 - 14)</button>
@@ -471,7 +472,7 @@
 
         let staffGroupedDataByMonth = {};
         let staffGroupedData = {};
-        let activeStaffMonth = "Nov'26";
+        let activeStaffMonth = "Dec'26";
         let selectedStaffDates = [];
         let availableStaffDates = [];
 
@@ -488,7 +489,7 @@
 
         let inboundLiveDataByMonth = {};
         let inboundLiveData = {};
-        let activeInboundMonth = "Nov'26";
+        let activeInboundMonth = "Dec'26";
         let activeInboundWeek = 'Week 1 (1 - 7)';
         let activeInboundReportRegion = 'All Region';
         let selectedInboundReportDates = [];
@@ -2385,6 +2386,17 @@
             return await fetchGoogleSheetData(sheetId);
         }
 
+        // Month-specific lookup: do not fall back to a different month's/default tab.
+        async function fetchMonthSheet(sheetId, candidateNames) {
+            if (!sheetId || sheetId.includes("PASTE_")) return [];
+            for (let name of candidateNames) {
+                let rows = await fetchGoogleSheetData(sheetId, name);
+                if (rows && rows.length > 0) return rows;
+            }
+            console.warn("No matching monthly source sheet found:", candidateNames);
+            return [];
+        }
+
         function parseLocalDate(dateRaw) {
             if (!dateRaw && dateRaw !== 0) return "";
             let str = String(dateRaw).trim();
@@ -3031,6 +3043,9 @@
             let novStaffRows = await fetchFlexibleSheet(STAFF_SHEET_ID, ["Nov 26", "Nov'26", "Nov", "Team KPI and Attendence"]);
             staffGroupedDataByMonth["Nov'26"] = processStaffPivotRows(novStaffRows);
 
+            let decStaffRows = await fetchMonthSheet(STAFF_SHEET_ID, ["Dec'26", "Dec 26", "December 26", "December", "Dec"]);
+            staffGroupedDataByMonth["Dec'26"] = processStaffPivotRows(decStaffRows);
+
             staffGroupedData = staffGroupedDataByMonth[activeStaffMonth] || {};
             populateStaffDateFilter();
             renderStaffModernDashboard();
@@ -3042,6 +3057,9 @@
 
             let novInboundRows = await fetchFlexibleSheet(INBOUND_SHEET_ID, ["Nov'26", "Nov 26", "Nov", "Sheet1"]);
             inboundLiveDataByMonth["Nov'26"] = buildInboundMonthData(novInboundRows);
+
+            let decInboundRows = await fetchMonthSheet(INBOUND_SHEET_ID, ["Dec'26", "Dec 26", "December 26", "December", "Dec"]);
+            inboundLiveDataByMonth["Dec'26"] = buildInboundMonthData(decInboundRows);
 
             inboundLiveData = inboundLiveDataByMonth[activeInboundMonth] || getEmptyInboundMonthStructure();
             renderInboundWeek(activeInboundWeek);
@@ -3427,19 +3445,19 @@
                 let hasValidMac = isValidRegionalMac(mac);
 
                 if (!dateMap[dt]) {
-                    dateMap[dt] = { cleaning: 0, terminal: 0, default: 0 };
+                    dateMap[dt] = { cleaning: 0, default: 0, terminal: 0, dbm: 0, infra: 0, others: 0 };
                 }
 
-                if (jd.includes('clean')) {
-                    dateMap[dt].cleaning += (qty > 0 ? qty : 1);
-                } else if (jd === 'run' || jd.includes('terminal') || jd.includes('term') || jd === 'use' || jd.includes('reprovision')) {
-                    if (hasValidMac || qty > 0) {
-                        dateMap[dt].terminal += (qty > 0 ? qty : 1);
-                    }
-                } else if (jd.includes('default')) {
-                    if (hasValidMac || qty > 0) {
-                        dateMap[dt].default += (qty > 0 ? qty : 1);
-                    }
+                let category = '';
+                if (jd.includes('clean')) category = 'cleaning';
+                else if (jd.includes('default')) category = 'default';
+                else if (jd === 'run' || jd.includes('terminal') || jd.includes('term') || jd === 'use' || jd.includes('reprovision')) category = 'terminal';
+                else if (jd.includes('dbm')) category = 'dbm';
+                else if (jd.includes('infra')) category = 'infra';
+                else if (jd) category = 'others';
+
+                if (category && (category === 'cleaning' || hasValidMac || qty > 0)) {
+                    dateMap[dt][category] += (qty > 0 ? qty : 1);
                 }
             });
 
@@ -3464,54 +3482,62 @@
             let container = document.getElementById('regional-kpi-container');
             if (!container) return;
 
+            const categories = [
+                { key: 'cleaning', label: 'Cleaning', color: 'blue' },
+                { key: 'default', label: 'Default', color: 'purple' },
+                { key: 'terminal', label: 'Terminal', color: 'indigo' },
+                { key: 'dbm', label: 'DBM', color: 'cyan' },
+                { key: 'infra', label: 'Infra', color: 'amber' },
+                { key: 'others', label: 'Others', color: 'slate' }
+            ];
+            const emptyMetrics = () => Object.fromEntries(categories.map(c => [c.key, 0]));
             let metricsByDate = await extractRegionalMetrics(activeRegionalTab, selectedRegionalDates);
             let sortedDates = Object.keys(metricsByDate).sort();
-
             let badgeColor = activeRegionalTab === 'ENUO' ? 'bg-blue-600' : (activeRegionalTab === 'HGAO' ? 'bg-amber-500' : 'bg-emerald-600');
-
-            let tableRowsHtml = "";
-            let sumCleaningTotal = 0, sumCleaningHc = 0;
-            let sumTerminalTotal = 0, sumTerminalHc = 0;
-            let sumDefaultTotal = 0, sumDefaultHc = 0;
-            let sumGrandTotal = 0;
-            let sumDailyHc = 0;
-            let meetDaysCount = 0;
-            let activeDaysCount = 0;
+            let tableRowsHtml = '';
+            let totals = Object.fromEntries(categories.map(c => [c.key, { total: 0, hc: 0 }]));
+            let sumGrandTotal = 0, sumDailyHc = 0, meetDaysCount = 0, activeDaysCount = 0;
 
             if (sortedDates.length === 0) {
                 let dateDesc = selectedRegionalDates.length > 0 ? selectedRegionalDates.join(', ') : 'All Dates';
-                tableRowsHtml = `<tr><td colspan="14" class="p-8 text-center text-slate-400">No records found for ${activeRegionalTab} on ${dateDesc}</td></tr>`;
+                tableRowsHtml = `<tr><td colspan="22" class="p-8 text-center text-slate-400">No records found for ${activeRegionalTab} on ${dateDesc}</td></tr>`;
             } else {
                 sortedDates.forEach(dt => {
-                    let m = metricsByDate[dt] || { cleaning: 0, terminal: 0, default: 0 };
-                    let cleanTot = m.cleaning;
-                    let termTot = m.terminal;
-                    let defTot = m.default;
-                    let rowTot = cleanTot + termTot + defTot;
+                    let m = metricsByDate[dt] || emptyMetrics();
+                    let rowTot = 0, hcDaily = 0;
+                    let rowCells = '';
+                    let optionsHtml = (currentVal) => {
+                        let opts = '';
+                        for (let i = 0; i <= 5; i++) {
+                            opts += `<option value="${i}" ${i === currentVal ? 'selected' : ''}>${i}</option>`;
+                            let half = i + 0.5;
+                            if (half <= 5) opts += `<option value="${half}" ${half === currentVal ? 'selected' : ''}>${half}</option>`;
+                        }
+                        return opts;
+                    };
 
-                    let hcCleanKey = `${activeRegionalTab}_${dt}_cleaning`;
-                    let hcTermKey = `${activeRegionalTab}_${dt}_terminal`;
-                    let hcDefKey = `${activeRegionalTab}_${dt}_default`;
+                    categories.forEach(c => {
+                        let total = Number(m[c.key]) || 0;
+                        let hcKey = `${activeRegionalTab}_${dt}_${c.key}`;
+                        let hc = regionalHcInputs[hcKey] !== undefined ? regionalHcInputs[hcKey] : 0;
+                        let kpi = hc > 0 ? Math.round(total / hc) : 0;
+                        rowTot += total;
+                        hcDaily += hc;
+                        totals[c.key].total += total;
+                        totals[c.key].hc += hc;
+                        rowCells += `
+                            <td class="p-3 border border-slate-300 font-black text-${c.color}-900 bg-${c.color}-50/20">${total}</td>
+                            <td class="p-2 border border-slate-300">
+                                <select onchange="handleHcChange('${activeRegionalTab}', '${dt}', '${c.key}', this.value)" class="w-20 p-1 text-center font-bold rounded border border-slate-300 bg-white cursor-pointer focus:ring-2 focus:ring-blue-500">${optionsHtml(hc)}</select>
+                            </td>
+                            <td class="p-3 border border-slate-300 font-black text-${c.color}-700">${kpi}</td>`;
+                    });
 
-                    let hcClean = regionalHcInputs[hcCleanKey] !== undefined ? regionalHcInputs[hcCleanKey] : 0;
-                    let hcTerm = regionalHcInputs[hcTermKey] !== undefined ? regionalHcInputs[hcTermKey] : 0;
-                    let hcDef = regionalHcInputs[hcDefKey] !== undefined ? regionalHcInputs[hcDefKey] : 0;
-                    let hcDaily = hcClean + hcTerm + hcDef;
-
-                    sumCleaningTotal += cleanTot; sumCleaningHc += hcClean;
-                    sumTerminalTotal += termTot; sumTerminalHc += hcTerm;
-                    sumDefaultTotal += defTot; sumDefaultHc += hcDef;
                     sumGrandTotal += rowTot;
                     sumDailyHc += hcDaily;
-
-                    let kpiClean = hcClean > 0 ? Math.round(cleanTot / hcClean) : 0;
-                    let kpiTerm = hcTerm > 0 ? Math.round(termTot / hcTerm) : 0;
-                    let kpiDef = hcDef > 0 ? Math.round(defTot / hcDef) : 0;
-
-                    let oneHcKpiVal = hcDaily > 0 ? (rowTot / hcDaily) : 0;
+                    let oneHcKpiVal = hcDaily > 0 ? rowTot / hcDaily : 0;
                     let oneHcKpiStr = hcDaily > 0 ? Math.round(oneHcKpiVal) : 0;
-
-                    let meetKpiBadge = "-";
+                    let meetKpiBadge = '-';
                     if (hcDaily > 0) {
                         activeDaysCount++;
                         if (oneHcKpiVal >= 150) {
@@ -3521,69 +3547,42 @@
                             meetKpiBadge = `<span class="px-2.5 py-1 bg-rose-100 text-rose-700 font-black rounded-lg text-xs">NO</span>`;
                         }
                     }
-
-                    let optionsHtml = (currentVal) => {
-                        let opts = "";
-                        for (let i = 0; i <= 5; i++) {
-                            let val1 = i;
-                            opts += `<option value="${val1}" ${val1 === currentVal ? 'selected' : ''}>${val1}</option>`;
-                            let val2 = i + 0.5;
-                            if (val2 <= 5) {
-                                opts += `<option value="${val2}" ${val2 === currentVal ? 'selected' : ''}>${val2}</option>`;
-                            }
-                        }
-                        return opts;
-                    };
-
                     tableRowsHtml += `
                         <tr class="hover:bg-slate-50 border-b border-slate-200 text-center font-bold text-slate-800">
                             <td class="p-3 border border-slate-300 bg-slate-50/50 font-black">${dt}</td>
-                            <td class="p-3 border border-slate-300 font-black text-blue-900 bg-blue-50/20">${cleanTot}</td>
-                            <td class="p-2 border border-slate-300">
-                                <select onchange="handleHcChange('${activeRegionalTab}', '${dt}', 'cleaning', this.value)" class="w-20 p-1 text-center font-bold rounded border border-slate-300 bg-white cursor-pointer focus:ring-2 focus:ring-blue-500">
-                                    ${optionsHtml(hcClean)}
-                                </select>
-                            </td>
-                            <td class="p-3 border border-slate-300 font-black text-blue-700">${kpiClean}</td>
-                            <td class="p-3 border border-slate-300 font-black text-indigo-900 bg-indigo-50/20">${termTot}</td>
-                            <td class="p-2 border border-slate-300">
-                                <select onchange="handleHcChange('${activeRegionalTab}', '${dt}', 'terminal', this.value)" class="w-20 p-1 text-center font-bold rounded border border-slate-300 bg-white cursor-pointer focus:ring-2 focus:ring-blue-500">
-                                    ${optionsHtml(hcTerm)}
-                                </select>
-                            </td>
-                            <td class="p-3 border border-slate-300 font-black text-indigo-700">${kpiTerm}</td>
-                            <td class="p-3 border border-slate-300 font-black text-purple-900 bg-purple-50/20">${defTot}</td>
-                            <td class="p-2 border border-slate-300">
-                                <select onchange="handleHcChange('${activeRegionalTab}', '${dt}', 'default', this.value)" class="w-20 p-1 text-center font-bold rounded border border-slate-300 bg-white cursor-pointer focus:ring-2 focus:ring-blue-500">
-                                    ${optionsHtml(hcDef)}
-                                </select>
-                            </td>
-                            <td class="p-3 border border-slate-300 font-black text-purple-700">${kpiDef}</td>
+                            ${rowCells}
                             <td class="p-3 border border-slate-300 font-black text-slate-900 bg-slate-100">${rowTot}</td>
                             <td class="p-3 border border-slate-300 font-black text-amber-950 bg-amber-50/50">${hcDaily}</td>
                             <td class="p-3 border border-slate-300 font-black text-blue-800 bg-blue-50/30">${oneHcKpiStr}</td>
                             <td class="p-3 border border-slate-300 font-black bg-slate-50">${meetKpiBadge}</td>
-                        </tr>
-                    `;
+                        </tr>`;
                 });
             }
 
-            let overallKpiCleaning = sumCleaningHc > 0 ? Math.round(sumCleaningTotal / sumCleaningHc) : 0;
-            let overallKpiTerminal = sumTerminalHc > 0 ? Math.round(sumTerminalTotal / sumTerminalHc) : 0;
-            let overallKpiDefault = sumDefaultHc > 0 ? Math.round(sumDefaultTotal / sumDefaultHc) : 0;
-
-            let totalOneHcKpiVal = sumDailyHc > 0 ? (sumGrandTotal / sumDailyHc) : 0;
+            let totalCells = '';
+            categories.forEach(c => {
+                let t = totals[c.key];
+                let overallKpi = t.hc > 0 ? Math.round(t.total / t.hc) : 0;
+                totalCells += `
+                    <td class="p-3 border border-slate-300 text-${c.color}-950">${t.total}</td>
+                    <td class="p-3 border border-slate-300 text-slate-800">${t.hc}</td>
+                    <td class="p-3 border border-slate-300 text-${c.color}-700">${overallKpi}</td>`;
+            });
+            let totalOneHcKpiVal = sumDailyHc > 0 ? sumGrandTotal / sumDailyHc : 0;
             let totalOneHcKpiStr = sumDailyHc > 0 ? Math.round(totalOneHcKpiVal) : 0;
-
-            let totalMeetKpiBadge = "-";
+            let totalMeetKpiBadge = '-';
             if (sumDailyHc > 0) {
                 let meetPct = activeDaysCount > 0 ? Math.round((meetDaysCount / activeDaysCount) * 100) : 0;
-                if (totalOneHcKpiVal >= 150) {
-                    totalMeetKpiBadge = `<span class="px-2.5 py-1 bg-emerald-100 text-emerald-800 font-black rounded-lg text-xs">YES (${meetPct}%)</span>`;
-                } else {
-                    totalMeetKpiBadge = `<span class="px-2.5 py-1 bg-rose-100 text-rose-700 font-black rounded-lg text-xs">NO (${meetPct}%)</span>`;
-                }
+                totalMeetKpiBadge = totalOneHcKpiVal >= 150
+                    ? `<span class="px-2.5 py-1 bg-emerald-100 text-emerald-800 font-black rounded-lg text-xs">YES (${meetPct}%)</span>`
+                    : `<span class="px-2.5 py-1 bg-rose-100 text-rose-700 font-black rounded-lg text-xs">NO (${meetPct}%)</span>`;
             }
+
+            let categoryHeaders = categories.map(c => `<th colspan="3" class="p-2 border border-slate-600 bg-${c.color}-900">${c.label}</th>`).join('');
+            let subHeaders = categories.map(c => `
+                <th class="p-2 border border-slate-600 bg-${c.color}-800">Total</th>
+                <th class="p-2 border border-slate-600 bg-${c.color}-800">HC</th>
+                <th class="p-2 border border-slate-600 bg-${c.color}-800">KPI</th>`).join('');
 
             container.innerHTML = `
                 <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-6">
@@ -3598,39 +3597,19 @@
                             <thead class="bg-slate-800 text-white uppercase font-black text-center">
                                 <tr>
                                     <th rowspan="2" class="p-3 border border-slate-600 align-middle">Date</th>
-                                    <th colspan="3" class="p-2 border border-slate-600 bg-blue-900">Cleaning</th>
-                                    <th colspan="3" class="p-2 border border-slate-600 bg-indigo-900">Terminal (Run)</th>
-                                    <th colspan="3" class="p-2 border border-slate-600 bg-purple-900">Default</th>
+                                    ${categoryHeaders}
                                     <th rowspan="2" class="p-3 border border-slate-600 bg-slate-900 align-middle">Total Count</th>
                                     <th rowspan="2" class="p-3 border border-slate-600 bg-amber-900 align-middle">Daily HC</th>
                                     <th rowspan="2" class="p-3 border border-slate-600 bg-blue-950 align-middle">1HC KPI</th>
                                     <th rowspan="2" class="p-3 border border-slate-600 bg-emerald-950 align-middle">Meet KPI</th>
                                 </tr>
-                                <tr>
-                                    <th class="p-2 border border-slate-600 bg-blue-800">Total</th>
-                                    <th class="p-2 border border-slate-600 bg-blue-800">HC</th>
-                                    <th class="p-2 border border-slate-600 bg-blue-800">KPI</th>
-                                    <th class="p-2 border border-slate-600 bg-indigo-800">Total</th>
-                                    <th class="p-2 border border-slate-600 bg-indigo-800">HC</th>
-                                    <th class="p-2 border border-slate-600 bg-indigo-800">KPI</th>
-                                    <th class="p-2 border border-slate-600 bg-purple-800">Total</th>
-                                    <th class="p-2 border border-slate-600 bg-purple-800">HC</th>
-                                    <th class="p-2 border border-slate-600 bg-purple-800">KPI</th>
-                                </tr>
+                                <tr>${subHeaders}</tr>
                             </thead>
                             <tbody>
                                 ${tableRowsHtml}
                                 <tr class="bg-slate-200 font-black text-slate-900 text-center border-t-2 border-slate-400">
                                     <td class="p-3 border border-slate-300 uppercase tracking-wider text-right">TOTAL</td>
-                                    <td class="p-3 border border-slate-300 text-blue-950">${sumCleaningTotal}</td>
-                                    <td class="p-3 border border-slate-300 text-slate-800">${sumCleaningHc}</td>
-                                    <td class="p-3 border border-slate-300 text-blue-700">${overallKpiCleaning}</td>
-                                    <td class="p-3 border border-slate-300 text-indigo-950">${sumTerminalTotal}</td>
-                                    <td class="p-3 border border-slate-300 text-slate-800">${sumTerminalHc}</td>
-                                    <td class="p-3 border border-slate-300 text-indigo-700">${overallKpiTerminal}</td>
-                                    <td class="p-3 border border-slate-300 text-purple-950">${sumDefaultTotal}</td>
-                                    <td class="p-3 border border-slate-300 text-slate-800">${sumDefaultHc}</td>
-                                    <td class="p-3 border border-slate-300 text-purple-700">${overallKpiDefault}</td>
+                                    ${totalCells}
                                     <td class="p-3 border border-slate-300 text-slate-950 bg-slate-300">${sumGrandTotal}</td>
                                     <td class="p-3 border border-slate-300 text-amber-950 bg-amber-100">${sumDailyHc}</td>
                                     <td class="p-3 border border-slate-300 text-blue-950 bg-blue-100">${totalOneHcKpiStr}</td>
@@ -3639,8 +3618,7 @@
                             </tbody>
                         </table>
                     </div>
-                </div>
-            `;
+                </div>`;
         }
 
         function renderInboundWeek(weekKey, btn) {
