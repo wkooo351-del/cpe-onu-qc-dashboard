@@ -917,9 +917,53 @@
             return String(Math.round(val));
         }
 
+        // Load the annual regional JD sheet AND the current month's sheet.
+        // Some teams enter December records in a separate Dec'26 tab while the
+        // annual YGN-2026 / MDY-2026 tab is not updated immediately. Merge both
+        // sources and remove exact duplicate task rows so the breakdown is complete
+        // without double-counting records already copied into the annual tab.
+        async function fetchJdKpiSourceRows(sheetId, annualSheetNames, legacySheetNames) {
+            // Read the annual tab and the exact monthly tab separately. The December
+            // source tab in both YGN and MDY workbooks is named "Dec 26".
+            // Do not stop at another non-empty alias such as "Dec'26".
+            let rows = [];
+            for (const tabName of [...(annualSheetNames || []), 'Dec 26']) {
+                const tabRows = await fetchGoogleSheetData(sheetId, tabName);
+                if (tabRows && tabRows.length) rows.push(...tabRows);
+            }
+
+            // Preserve compatibility with older workbooks if neither named tab exists.
+            if (rows.length === 0) {
+                rows = await fetchFlexibleSheet(sheetId, legacySheetNames || annualSheetNames || []);
+            }
+
+            // Remove only exact duplicate records in case the annual tab already
+            // contains rows copied from the December tab.
+            const seen = new Set();
+            return rows.filter(row => {
+                const date = parseLocalDate(getVal(row, ['Date'], 0));
+                const name = String(getVal(row, ['Name', 'Employee', 'Staff Name'], 1) || '').trim().toLowerCase();
+                const jd = normalizeJdKey(getVal(row, ['Daily JD', 'Daily (JD)', 'JD', 'Daily'], 4));
+                const qty = String(getVal(row, ['QTY', 'Qty', 'Quantity', 'KPI', 'Total'], 3) || '').trim();
+                const mac = String(getVal(row, ['MAC', 'Mac Address'], 5) || '').trim().toLowerCase();
+                const key = [date, name, jd, qty, mac].join('|');
+                if (seen.has(key)) return false;
+                seen.add(key);
+                return true;
+            });
+        }
+
         async function loadAndRender1hcDailyJdKpi() {
-            let ygnRows = await fetchFlexibleSheet(STAFF_SHEET_ID, ["YGN-2026", "YGN 2026", "Dec 26", "Dec'26", "December 26", "Nov 26", "Oct 26"]);
-            let mdyRows = await fetchFlexibleSheet(MDY_SHEET_ID, ["MDY-2026", "MDY 2026", "Dec 26", "Dec'26", "December 26", "Nov 26", "Oct 26", "Sep 26", "Aug 26", "July 26"]);
+            let ygnRows = await fetchJdKpiSourceRows(
+                STAFF_SHEET_ID,
+                ["YGN-2026", "YGN 2026"],
+                ["YGN-2026", "YGN 2026", "Dec 26", "Nov 26", "Oct 26"]
+            );
+            let mdyRows = await fetchJdKpiSourceRows(
+                MDY_SHEET_ID,
+                ["MDY-2026", "MDY 2026"],
+                ["MDY-2026", "MDY 2026", "Dec 26", "Nov 26", "Oct 26", "Sep 26", "Aug 26", "July 26"]
+            );
 
             jdKpiRawRowsBySource["YGN-2026"] = ygnRows || [];
             jdKpiRawRowsBySource["MDY-2026"] = mdyRows || [];
@@ -958,6 +1002,24 @@
             return leaveByEmpDate;
         }
 
+        // Normalize dates locally for the 1HC JD & KPI filter only.
+        // Other dashboard tabs continue using the existing shared date parser.
+        function normalizeJdKpiDate(rawDate) {
+            let parsed = parseLocalDate(rawDate);
+            if (parsed && /^\d{4}-\d{2}-\d{2}$/.test(parsed)) return parsed;
+
+            let fallback = new Date(rawDate);
+            if (isNaN(fallback.getTime())) return '';
+            let year = fallback.getFullYear();
+            let month = String(fallback.getMonth() + 1).padStart(2, '0');
+            let day = String(fallback.getDate()).padStart(2, '0');
+            return `${year}-${month}-${day}`;
+        }
+
+        function compareJdKpiDates(a, b) {
+            return new Date(`${a}T00:00:00`).getTime() - new Date(`${b}T00:00:00`).getTime();
+        }
+
         function render1hcDailyJdKpiView() {
             let alertsEl = document.getElementById('jdkpi-alerts-container');
             let cardsEl = document.getElementById('jdkpi-cards-container');
@@ -981,8 +1043,8 @@
             let allMonthsSet = new Set(["Dec'26"]);
 
             sourceRows.forEach(({ row, source }) => {
-                let dt = parseLocalDate(getVal(row, ['Date'], 0));
-                if (!dt || !/^\d{4}-\d{2}-\d{2}$/.test(dt)) return;
+                let dt = normalizeJdKpiDate(getVal(row, ['Date'], 0));
+                if (!dt) return;
 
                 let empName = String(getVal(row, ['Name', 'Employee', 'Staff Name'], 1) || '').trim();
                 if (!empName || empName.toLowerCase() === 'name' || empName.toLowerCase() === 'grand total') return;
@@ -1049,12 +1111,19 @@
                 monthSelectEl.innerHTML = optsHtml;
             }
 
-            let monthScopedItems = (activeJdKpiMode === 'monthly' && activeJdKpiMonth !== 'ALL')
+            // Keep the selected month filter active in both Daily and Monthly modes.
+            // For example, when Dec'26 is selected, Daily mode shows only December dates
+            // that have actual Google Sheet records; newly added dates appear on refresh.
+            let monthScopedItems = (activeJdKpiMonth !== 'ALL')
                 ? parsedItems.filter(item => item.monthKey === activeJdKpiMonth)
                 : parsedItems;
 
-            availableJdKpiDates = Array.from(new Set(monthScopedItems.map(i => i.date))).sort();
-            selectedJdKpiDates = selectedJdKpiDates.filter(d => availableJdKpiDates.includes(d));
+            availableJdKpiDates = Array.from(new Set(
+                monthScopedItems.map(i => i.date).filter(Boolean)
+            )).sort(compareJdKpiDates);
+            selectedJdKpiDates = selectedJdKpiDates
+                .filter(d => availableJdKpiDates.includes(d))
+                .sort(compareJdKpiDates);
             if (pendingDateSelections.jdkpi === null) {
                 renderDateCheckboxList('jdkpi', availableJdKpiDates, selectedJdKpiDates, 'All Dates');
             }
@@ -2327,7 +2396,7 @@
         async function fetchGoogleSheetData(sheetId, sheetName = "") {
             if (!sheetId || sheetId.includes("PASTE_")) return [];
 
-            if (sheetId === MDY_SHEET_ID && typeof MDY_PUB_ID !== "undefined" && MDY_PUB_ID) {
+            if (!sheetName && sheetId === MDY_SHEET_ID && typeof MDY_PUB_ID !== "undefined" && MDY_PUB_ID) {
                 try {
                     let csvUrl = `https://docs.google.com/spreadsheets/d/e/${MDY_PUB_ID}/pub?output=csv`;
                     if (sheetName) csvUrl += `&sheet=${encodeURIComponent(sheetName)}`;
@@ -3280,13 +3349,13 @@
             if (cacheKey === 'MYFO') {
                 let mdyRows = (jdKpiRawRowsBySource["MDY-2026"] && jdKpiRawRowsBySource["MDY-2026"].length > 0)
                     ? jdKpiRawRowsBySource["MDY-2026"]
-                    : await fetchFlexibleSheet(MDY_SHEET_ID, ["MDY-2026", "MDY 2026", "Dec 26", "Dec'26", "December 26", "Nov 26", "Oct 26", "Sep 26", "Aug 26", "July 26"]);
+                    : await fetchFlexibleSheet(MDY_SHEET_ID, ["MDY-2026", "MDY 2026", "Dec 26", "Nov 26", "Oct 26", "Sep 26", "Aug 26", "July 26"]);
                 regionalRawRowsCache['MYFO'] = mdyRows || [];
                 return regionalRawRowsCache['MYFO'];
             } else {
                 let ygnRows = (jdKpiRawRowsBySource["YGN-2026"] && jdKpiRawRowsBySource["YGN-2026"].length > 0)
                     ? jdKpiRawRowsBySource["YGN-2026"]
-                    : await fetchFlexibleSheet(STAFF_SHEET_ID, ["YGN-2026", "YGN 2026", "Dec 26", "Dec'26", "December 26", "Nov 26", "Oct 26"]);
+                    : await fetchFlexibleSheet(STAFF_SHEET_ID, ["YGN-2026", "YGN 2026", "Dec 26", "Nov 26", "Oct 26"]);
                 regionalRawRowsCache['YGN'] = ygnRows || [];
                 return regionalRawRowsCache['YGN'];
             }
