@@ -507,7 +507,7 @@
 
     <script>
         const STAFF_SHEET_ID = "14WOHloWhGuQOc95PrRUsYWAHT6PTCC6EL2pY18uglVs";
-        const MDY_SHEET_ID = "1XrjpVgSeu1IDpyNNyuJdjYji8MxnoQWuo3bwwPWAs9Q";
+        const MDY_SHEET_ID = "1XrjpVgSeu1lDpyNNyuJdjYji8MxnoQWuo3bwwPWAs9Q";
         const MDY_PUB_ID = "2PACX-1vSzlFoe5J1rUr2WOLosUnfKzt8btlAa2cQ6NFVAlqIQJ4hBw4XROJduI0xczupCnsWQc0ZEBt9Hqnei";
         const INBOUND_SHEET_ID = "1PK1Bz7gRg8x3L8IOr7Xx8ntMADaznWWhYyEjchzuM6M";
         const ONU_SS_ID = "1EHtzUxAO1EuB_CxejyqBFiAjOsZQX4meYZqDcIRx9po";
@@ -967,7 +967,7 @@
                 { key: 'cpe upgrade', label: 'Cpeupgrade' },
                 { key: 'exchange test', label: 'Exchange Test' },
                 { key: 'exchangetest', label: 'Exchange Test' },
-                { key: 'exchange', label: 'Exchange Test' }
+                { key: 'exchange', label: 'Exchange Test' },
             ];
             for (let item of group10) {
                 if (norm === item.key || norm.includes(item.key)) {
@@ -1107,7 +1107,7 @@
             let mdyRows = await fetchJdKpiSourceRows(
                 MDY_SHEET_ID,
                 ["MDY-2026", "MDY 2026"],
-                ["MDY-2026", "MDY 2026", "Dec 26", "Nov 26", "Oct 26", "Sep 26", "Aug 26", "July 26"]
+                ["MDY-2026", "MDY 2026", "Dec 26", "Nov 26", "Oct 26", "Sep 26", "Aug 26"]
             );
 
             jdKpiRawRowsBySource["YGN-2026"] = ygnRows || [];
@@ -3468,7 +3468,7 @@
             if (cacheKey === 'MYFO') {
                 let mdyRows = (jdKpiRawRowsBySource["MDY-2026"] && jdKpiRawRowsBySource["MDY-2026"].length > 0)
                     ? jdKpiRawRowsBySource["MDY-2026"]
-                    : await fetchFlexibleSheet(MDY_SHEET_ID, ["MDY-2026", "MDY 2026", "Dec 26", "Nov 26", "Oct 26", "Sep 26", "Aug 26", "July 26"]);
+                    : await fetchFlexibleSheet(MDY_SHEET_ID, ["MDY-2026", "MDY 2026", "Dec 26", "Nov 26", "Oct 26", "Sep 26", "Aug 26"]);
                 regionalRawRowsCache['MYFO'] = mdyRows || [];
                 return regionalRawRowsCache['MYFO'];
             } else {
